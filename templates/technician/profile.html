@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Technician Profile{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Technician Profile</h1>
+    <p class="pg-page-subtitle">Employee credentials, specialization, and assigned zones.</p>
+  </div>
+  <a href="{{ url_for('auth.profile') }}" class="btn btn-primary btn-sm">Edit Contact Info</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="pg-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold fs-3" style="width:64px;height:64px;">{{ current_user.full_name[:1].upper() }}</div>
+        <div>
+          <h5 class="fw-bold mb-0">{{ current_user.full_name }}</h5>
+          <div class="text-muted small">{{ tech.employee_code }}</div>
+        </div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Specialization</dt><dd class="col-7">{{ tech.specialization }}</dd>
+        <dt class="col-5 text-muted">Service Area</dt><dd class="col-7 fw-semibold">{{ tech.service_area }}</dd>
+        <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ current_user.phone or tech.phone or 'N/A' }}</dd>
+        <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ current_user.email }}</dd>
+        <dt class="col-5 text-muted">Hired Date</dt><dd class="col-7">{{ tech.hired_date }}</dd>
+        <dt class="col-5 text-muted">Status</dt><dd class="col-7"><span class="pg-badge badge-soft-{{ tech.status|status_badge }}">{{ tech.status|title }}</span></dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Assigned Service Areas</h6></div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0 small">
+          <thead><tr><th>Zone</th><th>Type</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for a in assignments %}
+            <tr><td class="fw-semibold">{{ a.service_area }}</td><td>{{ a.assignment_type.replace('_',' ')|title }}</td><td>{{ a.assigned_date }}</td><td><span class="pg-badge badge-soft-{{ a.status|status_badge }}">{{ a.status|title }}</span></td></tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Assigned to {{ tech.service_area }}.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

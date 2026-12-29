@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Admin Control Center</h1>
+    <p class="pg-page-subtitle">Real-time operational overview of PowerGrid consumers, field teams, billing, and grid consumption.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('admin.consumer_create') }}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus me-1"></i> Add Consumer</a>
+    <a href="{{ url_for('admin.technician_create') }}" class="btn btn-outline-navy btn-sm"><i class="bi bi-tools me-1"></i> Add Technician</a>
+    <a href="{{ url_for('admin.reports') }}" class="btn btn-navy btn-sm"><i class="bi bi-file-earmark-bar-graph me-1"></i> View Reports</a>
+  </div>
+</div>
+
+<!-- 8 Real-time KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Total Consumers</div>
+        <div class="pg-kpi-value">{{ kpis.total_consumers }}</div>
+        <div class="pg-kpi-sub">Registered customer accounts</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-people-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Total Technicians</div>
+        <div class="pg-kpi-value">{{ kpis.total_technicians }}</div>
+        <div class="pg-kpi-sub">Field engineering staff</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-navy"><i class="bi bi-tools"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Connections</div>
+        <div class="pg-kpi-value">{{ kpis.total_connections }}</div>
+        <div class="pg-kpi-sub">Active &amp; tracked supply lines</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-cyan"><i class="bi bi-plug-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Generated Bills</div>
+        <div class="pg-kpi-value">{{ kpis.total_bills }}</div>
+        <div class="pg-kpi-sub">All billing periods</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-receipt-cutoff"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Revenue Collected</div>
+        <div class="pg-kpi-value">{{ kpis.total_revenue|money }}</div>
+        <div class="pg-kpi-sub">Verified paid transactions</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-green"><i class="bi bi-currency-exchange"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Pending Complaints</div>
+        <div class="pg-kpi-value">{{ kpis.pending_complaints }}</div>
+        <div class="pg-kpi-sub">Open consumer issues</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-amber"><i class="bi bi-exclamation-diamond-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Pending Maintenance</div>
+        <div class="pg-kpi-value">{{ kpis.pending_maintenance }}</div>
+        <div class="pg-kpi-sub">Pending / Assigned / In Progress</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-red"><i class="bi bi-wrench-adjustable"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Monthly Consumption</div>
+        <div class="pg-kpi-value">{{ "%.1f"|format(kpis.monthly_consumption) }} <span class="fs-6 text-muted">kWh</span></div>
+        <div class="pg-kpi-sub">Latest period: {{ kpis.latest_period }}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-green"><i class="bi bi-lightning-charge-fill"></i></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 1 Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Monthly Electricity Consumption (kWh)</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box"><canvas id="chartConsumption"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Monthly Revenue Collection ({{ currency }})</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box"><canvas id="chartRevenue"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2 Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-4 col-md-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Paid vs Unpaid Bills</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="chartPaidUnpaid"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Connection Categories</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="chartCategories"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-12">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Complaint Status Distribution</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="chartComplaints"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3 Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-5">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Monthly Billing vs Collections</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="chartBillingCollections"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Technician Tasks Status</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="chartTechStatus"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-4 col-md-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Highest Consumption Consumers</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="chartHighest"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Tables -->
+<div class="row g-3">
+  <div class="col-xl-6">
+    <div class="pg-card">
+      <div class="pg-card-header">
+        <h6 class="pg-card-title">Recent Bills</h6>
+        <a href="{{ url_for('admin.bills') }}" class="btn btn-light border btn-sm">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0">
+          <thead><tr><th>Bill No</th><th>Consumer</th><th>Period</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for b in recent_bills %}
+            <tr>
+              <td><a href="{{ url_for('admin.bill_detail', bill_id=b.id) }}" class="fw-semibold">{{ b.bill_number }}</a></td>
+              <td>{{ b.consumer_name }}</td>
+              <td>{{ b.billing_period }}</td>
+              <td class="text-end fw-semibold">{{ b.total_amount|money }}</td>
+              <td><span class="pg-badge badge-soft-{{ b.status|status_badge }}">{{ b.status|title }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No bills generated yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="pg-card">
+      <div class="pg-card-header">
+        <h6 class="pg-card-title">Recent Complaints</h6>
+        <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border btn-sm">Manage All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0">
+          <thead><tr><th>Code</th><th>Subject</th><th>Consumer</th><th>Assigned</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for c in recent_complaints %}
+            <tr>
+              <td><a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="fw-semibold">{{ c.complaint_code }}</a></td>
+              <td>{{ c.subject[:28] }}{% if c.subject|length > 28 %}...{% endif %}</td>
+              <td>{{ c.consumer_name }}</td>
+              <td>{{ c.technician_name or 'Unassigned' }}</td>
+              <td><span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No complaints submitted yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const cData = {{ charts|tojson }};
+  PowerGridCharts.renderLine("chartConsumption", cData.monthly_consumption.labels, cData.monthly_consumption.values, "kWh", "#315FCA");
+  PowerGridCharts.renderBar("chartRevenue", cData.monthly_revenue.labels, cData.monthly_revenue.values, "Revenue", false, "#172B4D");
+  PowerGridCharts.renderDoughnut("chartPaidUnpaid", cData.paid_vs_unpaid.labels, cData.paid_vs_unpaid.values, "No bills recorded yet");
+  PowerGridCharts.renderDoughnut("chartCategories", cData.connection_categories.labels, cData.connection_categories.values, "No connections yet");
+  PowerGridCharts.renderDoughnut("chartComplaints", cData.complaint_statuses.labels, cData.complaint_statuses.values, "No complaints yet");
+  PowerGridCharts.renderGroupedBar("chartBillingCollections", cData.billing_collections.labels, cData.billing_collections.billed, cData.billing_collections.collected, "Billed", "Collected");
+  PowerGridCharts.renderDoughnut("chartTechStatus", cData.technician_status.labels, cData.technician_status.values, "No tasks assigned yet");
+  PowerGridCharts.renderBar("chartHighest", cData.highest_consumption.labels, cData.highest_consumption.values, "kWh", true, "#315FCA");
+</script>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Generate Electricity Bill{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Generate Electricity Bill</h1>
+    <p class="pg-page-subtitle">Calculate charges from verified meter readings using live database tariff slabs.</p>
+  </div>
+  <a href="{{ url_for('billing.bills') }}" class="btn btn-light border btn-sm">Bills Registry</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Select Verified Meter Reading</h6></div>
+      <div class="pg-card-body">
+        {% if eligible %}
+        <form method="get" class="mb-3">
+          <label class="form-label small fw-semibold">Preview Calculation</label>
+          <div class="input-group">
+            <select class="form-select" name="reading_id" onchange="this.form.submit()">
+              <option value="">-- Choose Verified Reading --</option>
+              {% for r in eligible %}
+                <option value="{{ r.id }}" {% if selected_id == r.id %}selected{% endif %}>
+                  {{ r.billing_period }} | {{ r.consumer_name }} ({{ r.connection_number }}) — {{ "%.2f"|format(r.consumption_units) }} kWh
+                </option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline-navy">Preview</button>
+          </div>
+        </form>
+
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="meter_reading_id" value="{{ selected_id or '' }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Due Date Offset (Days)</label>
+            <input type="number" min="1" max="60" class="form-control" name="due_days" value="{{ default_due_days }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Billing Notes (Optional)</label>
+            <textarea class="form-control" name="notes" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-100" {% if not selected_id %}disabled{% endif %}>
+            <i class="bi bi-file-earmark-check me-1"></i> Generate Final Bill
+          </button>
+        </form>
+        {% else %}
+        <div class="pg-empty-state py-4">
+          <i class="bi bi-check2-all"></i>
+          All verified meter readings already have generated bills.<br>
+          <a href="{{ url_for('billing.readings', status='pending') }}" class="btn btn-outline-navy btn-sm mt-3">Verify Pending Readings</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Live Tariff Slab Calculation Preview</h6></div>
+      <div class="pg-card-body">
+        {% if preview %}
+          <div class="small mb-3">
+            <strong>{{ preview.tariff_name }}</strong> ({{ preview.connection_type|title }}) &bull;
+            Prev: <strong>{{ "%.2f"|format(preview.previous_reading) }}</strong> &rarr;
+            Curr: <strong>{{ "%.2f"|format(preview.current_reading) }}</strong> &bull;
+            Usage: <strong class="text-primary">{{ "%.2f"|format(preview.units_consumed) }} kWh</strong>
+          </div>
+          <table class="table table-sm table-bordered small mb-3">
+            <thead class="table-light"><tr><th>Slab</th><th class="text-end">Units</th><th class="text-end">Rate</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+              {% for s in preview.slabs %}
+              <tr><td>{{ s.label }}</td><td class="text-end">{{ "%.2f"|format(s.units) }}</td><td class="text-end">{{ s.rate|money }}</td><td class="text-end fw-semibold">{{ s.amount|money }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <table class="table table-sm small mb-0">
+            <tr><td>Energy Charge</td><td class="text-end fw-semibold">{{ preview.energy_charge|money }}</td></tr>
+            <tr><td>Fixed Charge</td><td class="text-end">{{ preview.fixed_charge|money }}</td></tr>
+            <tr><td>{{ preview.additional_charge_label }}</td><td class="text-end">{{ preview.additional_charge|money }}</td></tr>
+            <tr><td>Tax ({{ preview.tax_percent }}%)</td><td class="text-end">{{ preview.tax_amount|money }}</td></tr>
+            <tr class="table-primary fw-bold fs-6"><td>Total Payable</td><td class="text-end">{{ preview.total_amount|money }}</td></tr>
+          </table>
+        {% else %}
+          <div class="pg-empty-state py-5"><i class="bi bi-calculator"></i>Select a verified reading to preview the slab-by-slab charge breakdown.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

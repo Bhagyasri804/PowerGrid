@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Consumer Dashboard{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Welcome, {{ current_user.full_name }}</h1>
+    <p class="pg-page-subtitle">Consumer Code: <strong>{{ consumer.consumer_code }}</strong> &bull; {{ consumer.service_area }} &bull; {{ consumer.connection_category|title }}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if current_bill and current_bill.status in ('pending','overdue','partial') %}
+      <a href="{{ url_for('consumer.pay_bill', bill_id=current_bill.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-credit-card me-1"></i> Pay Current Bill</a>
+    {% endif %}
+    <a href="{{ url_for('consumer.complaint_create') }}" class="btn btn-outline-navy btn-sm"><i class="bi bi-chat-square-text me-1"></i> Submit Complaint</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Current Bill Due</div>
+        <div class="pg-kpi-value">{{ totals.due_amount|money }}</div>
+        <div class="pg-kpi-sub">{% if current_bill %}Latest: {{ current_bill.billing_period }} ({{ current_bill.status|title }}){% else %}No bills yet{% endif %}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-red"><i class="bi bi-receipt-cutoff"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Latest Usage</div>
+        <div class="pg-kpi-value">{{ "%.1f"|format(latest_units) }} <span class="fs-6 text-muted">kWh</span></div>
+        <div class="pg-kpi-sub">{% if consumption_chart.labels %}Period: {{ consumption_chart.labels[-1] }}{% else %}No readings yet{% endif %}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-lightning-charge-fill"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Total Paid</div>
+        <div class="pg-kpi-value">{{ totals.total_paid|money }}</div>
+        <div class="pg-kpi-sub">{{ totals.bill_count or 0 }} total bills issued</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-green"><i class="bi bi-check2-circle"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card">
+      <div>
+        <div class="pg-kpi-label">Open Complaints</div>
+        <div class="pg-kpi-value">{{ open_complaints }}</div>
+        <div class="pg-kpi-sub">Active support tickets</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-amber"><i class="bi bi-chat-dots-fill"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xl-7">
+    <div class="pg-card h-100">
+      <div class="pg-card-header">
+        <h6 class="pg-card-title">Monthly Electricity Consumption (kWh)</h6>
+        <a href="{{ url_for('consumer.consumption') }}" class="btn btn-light border btn-sm">Full Details</a>
+      </div>
+      <div class="pg-card-body"><div class="pg-chart-box"><canvas id="consumerUsageChart"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Connection &amp; Meter Summary</h6></div>
+      <div class="pg-card-body">
+        {% for c in connections %}
+          <div class="border rounded p-3 mb-2 bg-light small">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="fs-6">{{ c.connection_number }}</strong>
+              <span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status|title }}</span>
+            </div>
+            <div class="text-muted mb-1">{{ c.tariff_name }} &bull; {{ c.sanctioned_load_kw }} kW</div>
+            <div>Meter: <strong>{{ c.meter_number or 'Pending' }}</strong> {% if c.meter_status %}<span class="pg-badge badge-soft-{{ c.meter_status|status_badge }}">{{ c.meter_status|title }}</span>{% endif %}</div>
+            <div>Last Reading: <strong>{{ "%.2f"|format(c.current_reading or 0) }} kWh</strong></div>
+          </div>
+        {% else %}
+          <div class="pg-empty-state py-4"><i class="bi bi-plug"></i>No electricity connection assigned yet.</div>
+        {% endfor %}
+        {% if current_bill %}
+          <div class="d-flex gap-2 mt-3">
+            <a href="{{ url_for('consumer.bill_detail', bill_id=current_bill.id) }}" class="btn btn-outline-navy btn-sm flex-grow-1">View Latest Bill</a>
+            <a href="{{ url_for('consumer.bill_pdf', bill_id=current_bill.id) }}" class="btn btn-light border btn-sm"><i class="bi bi-file-earmark-pdf text-danger"></i> PDF</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Recent Bills</h6><a href="{{ url_for('consumer.bills') }}" class="btn btn-light border btn-sm">All Bills</a></div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0 small">
+          <thead><tr><th>Bill No</th><th>Period</th><th class="text-end">Units</th><th class="text-end">Total</th><th>Due</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for b in recent_bills %}
+            <tr>
+              <td><a href="{{ url_for('consumer.bill_detail', bill_id=b.id) }}" class="fw-semibold">{{ b.bill_number }}</a></td>
+              <td>{{ b.billing_period }}</td>
+              <td class="text-end">{{ "%.1f"|format(b.units_consumed) }}</td>
+              <td class="text-end fw-semibold">{{ b.total_amount|money }}</td>
+              <td>{{ b.due_date }}</td>
+              <td><span class="pg-badge badge-soft-{{ b.status|status_badge }}">{{ b.status|title }}</span></td>
+              <td class="text-end"><a href="{{ url_for('consumer.bill_pdf', bill_id=b.id) }}" class="btn btn-light border btn-sm" title="Download PDF"><i class="bi bi-file-earmark-pdf text-danger"></i></a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-3">No bills generated yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Recent Notifications</h6><a href="{{ url_for('consumer.notifications') }}" class="btn btn-light border btn-sm">View All</a></div>
+      <div class="pg-card-body">
+        {% for n in notifications %}
+          <div class="border-bottom pb-2 mb-2 small">
+            <div class="fw-semibold {% if not n.is_read %}text-primary{% endif %}">{{ n.title }}</div>
+            <div class="text-muted">{{ n.message }}</div>
+          </div>
+        {% else %}
+          <div class="text-muted small text-center py-3">No notifications yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const ch = {{ consumption_chart|tojson }};
+  PowerGridCharts.renderLine("consumerUsageChart", ch.labels, ch.values, "kWh", "#315FCA");
+</script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Assigned Consumers{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Authorized Consumers &amp; Connections</h1>
+    <p class="pg-page-subtitle">Consumers within your assigned service zone ({{ tech.service_area }}) or linked maintenance tasks.</p>
+  </div>
+  <input type="text" class="form-control form-control-sm" style="max-width: 260px;" data-table-filter="#techConsumersTbl" placeholder="Quick search...">
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0" id="techConsumersTbl">
+      <thead><tr><th>Consumer</th><th>Contact</th><th>Connection</th><th>Service Area</th><th>Meter &amp; Last Reading</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for c in consumers %}
+        <tr>
+          <td><div class="fw-semibold">{{ c.full_name }}</div><div class="small text-muted">{{ c.consumer_code }}</div></td>
+          <td class="small">{{ c.phone or '—' }}<div class="text-muted">{{ c.email }}</div></td>
+          <td><div class="fw-semibold">{{ c.connection_number }}</div><div class="small text-muted">{{ c.connection_type|title }}</div></td>
+          <td><div>{{ c.service_area }}</div><div class="small text-muted">{{ c.service_address }}</div></td>
+          <td>{% if c.meter_number %}{{ c.meter_number }} <span class="pg-badge badge-soft-{{ c.meter_status|status_badge }}">{{ c.meter_status|title }}</span><div class="small fw-semibold">Reading: {{ "%.2f"|format(c.current_reading) }}</div>{% else %}<span class="text-muted small">No meter</span>{% endif %}</td>
+          <td class="text-end">{% if c.meter_id %}<a href="{{ url_for('technician.reading_create', connection_id=c.connection_id) }}" class="btn btn-primary btn-sm">Record Reading</a>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6"><div class="pg-empty-state"><i class="bi bi-people"></i>No assigned consumers found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

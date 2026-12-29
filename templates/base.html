@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ app_name }}{% endblock %} | {{ app_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% if current_user %}
+  <div class="pg-wrapper">
+    <!-- Role-Based Sidebar -->
+    <aside class="pg-sidebar no-print" id="pgSidebar">
+      <a href="{{ dashboard_url_for(current_user.role) }}" class="pg-brand">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="PowerGrid logo">
+        <div>
+          <div class="pg-brand-title">{{ app_name }}</div>
+          <div class="pg-brand-sub">Smart Energy Grid</div>
+        </div>
+      </a>
+
+      <div class="pg-role-pill">
+        <i class="bi bi-shield-check"></i>
+        <span>{{ role_labels.get(current_user.role, current_user.role) }}</span>
+      </div>
+
+      {% set ep = request.endpoint or '' %}
+
+      {% if current_user.role == 'admin' %}
+        <div class="pg-nav-section">Overview</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('admin.dashboard') }}" class="pg-nav-link {% if ep == 'admin.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a></li>
+          <li><a href="{{ url_for('admin.reports') }}" class="pg-nav-link {% if ep == 'admin.reports' %}active{% endif %}"><i class="bi bi-bar-chart-line-fill"></i> Reports & Analytics</a></li>
+        </ul>
+        <div class="pg-nav-section">Directory</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('admin.consumers') }}" class="pg-nav-link {% if ep.startswith('admin.consumer') %}active{% endif %}"><i class="bi bi-people-fill"></i> Consumers</a></li>
+          <li><a href="{{ url_for('admin.technicians') }}" class="pg-nav-link {% if ep.startswith('admin.technician') %}active{% endif %}"><i class="bi bi-tools"></i> Technicians</a></li>
+        </ul>
+        <div class="pg-nav-section">Grid & Metering</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('admin.connections') }}" class="pg-nav-link {% if ep.startswith('admin.connection') %}active{% endif %}"><i class="bi bi-plug-fill"></i> Connections</a></li>
+          <li><a href="{{ url_for('admin.meters') }}" class="pg-nav-link {% if ep.startswith('admin.meter') %}active{% endif %}"><i class="bi bi-speedometer2"></i> Meters</a></li>
+          <li><a href="{{ url_for('admin.tariffs') }}" class="pg-nav-link {% if ep.startswith('admin.tariff') %}active{% endif %}"><i class="bi bi-sliders"></i> Tariffs & Slabs</a></li>
+          <li><a href="{{ url_for('admin.readings') }}" class="pg-nav-link {% if ep == 'admin.readings' %}active{% endif %}"><i class="bi bi-journal-text"></i> Meter Readings</a></li>
+        </ul>
+        <div class="pg-nav-section">Operations</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('admin.bills') }}" class="pg-nav-link {% if ep.startswith('admin.bill') %}active{% endif %}"><i class="bi bi-receipt-cutoff"></i> Bills</a></li>
+          <li><a href="{{ url_for('admin.payments') }}" class="pg-nav-link {% if ep == 'admin.payments' %}active{% endif %}"><i class="bi bi-credit-card-2-front-fill"></i> Payments</a></li>
+          <li><a href="{{ url_for('admin.complaints') }}" class="pg-nav-link {% if ep.startswith('admin.complaint') %}active{% endif %}"><i class="bi bi-exclamation-diamond-fill"></i> Complaints</a></li>
+          <li><a href="{{ url_for('admin.maintenance') }}" class="pg-nav-link {% if ep.startswith('admin.maintenance') %}active{% endif %}"><i class="bi bi-wrench-adjustable-circle-fill"></i> Maintenance</a></li>
+        </ul>
+
+      {% elif current_user.role == 'technician' %}
+        <div class="pg-nav-section">Workspace</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('technician.dashboard') }}" class="pg-nav-link {% if ep == 'technician.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a></li>
+          <li><a href="{{ url_for('technician.tasks') }}" class="pg-nav-link {% if ep.startswith('technician.task') and request.args.get('view') not in ('pending', 'completed') %}active{% endif %}"><i class="bi bi-list-task"></i> Assigned Tasks</a></li>
+          <li><a href="{{ url_for('technician.tasks', view='pending') }}" class="pg-nav-link {% if ep == 'technician.tasks' and request.args.get('view') == 'pending' %}active{% endif %}"><i class="bi bi-hourglass-split"></i> Pending Tasks</a></li>
+          <li><a href="{{ url_for('technician.tasks', view='completed') }}" class="pg-nav-link {% if ep == 'technician.tasks' and request.args.get('view') == 'completed' %}active{% endif %}"><i class="bi bi-check2-circle"></i> Completed Tasks</a></li>
+        </ul>
+        <div class="pg-nav-section">Field Operations</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('technician.consumers') }}" class="pg-nav-link {% if ep == 'technician.consumers' %}active{% endif %}"><i class="bi bi-people-fill"></i> Assigned Consumers</a></li>
+          <li><a href="{{ url_for('technician.reading_create') }}" class="pg-nav-link {% if ep == 'technician.reading_create' %}active{% endif %}"><i class="bi bi-plus-circle-fill"></i> Record Reading</a></li>
+          <li><a href="{{ url_for('technician.readings') }}" class="pg-nav-link {% if ep == 'technician.readings' %}active{% endif %}"><i class="bi bi-speedometer2"></i> Meter Readings</a></li>
+          <li><a href="{{ url_for('technician.report_fault') }}" class="pg-nav-link {% if ep == 'technician.report_fault' %}active{% endif %}"><i class="bi bi-exclamation-triangle-fill"></i> Report Faulty Meter</a></li>
+        </ul>
+        <div class="pg-nav-section">Reports & Profile</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('technician.report') }}" class="pg-nav-link {% if ep == 'technician.report' %}active{% endif %}"><i class="bi bi-file-earmark-bar-graph"></i> Activity Report</a></li>
+          <li><a href="{{ url_for('technician.profile') }}" class="pg-nav-link {% if ep == 'technician.profile' %}active{% endif %}"><i class="bi bi-person-badge-fill"></i> Technician Profile</a></li>
+        </ul>
+
+      {% elif current_user.role == 'consumer' %}
+        <div class="pg-nav-section">My Account</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('consumer.dashboard') }}" class="pg-nav-link {% if ep == 'consumer.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a></li>
+          <li><a href="{{ url_for('consumer.connection') }}" class="pg-nav-link {% if ep == 'consumer.connection' %}active{% endif %}"><i class="bi bi-lightning-charge-fill"></i> Connection & Meter</a></li>
+          <li><a href="{{ url_for('consumer.consumption') }}" class="pg-nav-link {% if ep == 'consumer.consumption' %}active{% endif %}"><i class="bi bi-graph-up"></i> Consumption</a></li>
+          <li><a href="{{ url_for('consumer.readings') }}" class="pg-nav-link {% if ep == 'consumer.readings' %}active{% endif %}"><i class="bi bi-speedometer2"></i> Reading History</a></li>
+        </ul>
+        <div class="pg-nav-section">Billing & Payments</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('consumer.bills') }}" class="pg-nav-link {% if ep.startswith('consumer.bill') or ep == 'consumer.pay_bill' %}active{% endif %}"><i class="bi bi-receipt-cutoff"></i> My Bills</a></li>
+          <li><a href="{{ url_for('consumer.payments') }}" class="pg-nav-link {% if ep == 'consumer.payments' %}active{% endif %}"><i class="bi bi-credit-card-fill"></i> Payment History</a></li>
+        </ul>
+        <div class="pg-nav-section">Support</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('consumer.complaints') }}" class="pg-nav-link {% if ep.startswith('consumer.complaint') %}active{% endif %}"><i class="bi bi-chat-square-text-fill"></i> Complaints</a></li>
+          <li><a href="{{ url_for('consumer.notifications') }}" class="pg-nav-link {% if ep == 'consumer.notifications' %}active{% endif %}"><i class="bi bi-bell-fill"></i> Notifications {% if unread_notifications_count %}<span class="badge bg-danger ms-auto">{{ unread_notifications_count }}</span>{% endif %}</a></li>
+          <li><a href="{{ url_for('consumer.profile') }}" class="pg-nav-link {% if ep == 'consumer.profile' %}active{% endif %}"><i class="bi bi-person-circle"></i> My Profile</a></li>
+        </ul>
+
+      {% elif current_user.role == 'billing_officer' %}
+        <div class="pg-nav-section">Overview</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('billing.dashboard') }}" class="pg-nav-link {% if ep == 'billing.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a></li>
+          <li><a href="{{ url_for('billing.accounts') }}" class="pg-nav-link {% if ep == 'billing.accounts' %}active{% endif %}"><i class="bi bi-people-fill"></i> Assigned Accounts</a></li>
+        </ul>
+        <div class="pg-nav-section">Billing Operations</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('billing.readings') }}" class="pg-nav-link {% if ep == 'billing.readings' %}active{% endif %}"><i class="bi bi-check2-square"></i> Verify Readings</a></li>
+          <li><a href="{{ url_for('billing.generate_bill') }}" class="pg-nav-link {% if ep == 'billing.generate_bill' %}active{% endif %}"><i class="bi bi-file-earmark-plus-fill"></i> Generate Bill</a></li>
+          <li><a href="{{ url_for('billing.bills') }}" class="pg-nav-link {% if ep in ('billing.bills', 'billing.bill_detail') %}active{% endif %}"><i class="bi bi-receipt-cutoff"></i> Bills Registry</a></li>
+          <li><a href="{{ url_for('billing.bills', status='overdue') }}" class="pg-nav-link"><i class="bi bi-alarm-fill"></i> Overdue Bills</a></li>
+        </ul>
+        <div class="pg-nav-section">Payments & Reports</div>
+        <ul class="pg-nav">
+          <li><a href="{{ url_for('billing.payments') }}" class="pg-nav-link {% if ep == 'billing.payments' %}active{% endif %}"><i class="bi bi-wallet2"></i> Payments</a></li>
+          <li><a href="{{ url_for('billing.record_offline_payment') }}" class="pg-nav-link {% if ep == 'billing.record_offline_payment' %}active{% endif %}"><i class="bi bi-cash-stack"></i> Record Offline Pay</a></li>
+          <li><a href="{{ url_for('billing.statements') }}" class="pg-nav-link {% if ep == 'billing.statements' %}active{% endif %}"><i class="bi bi-file-spreadsheet-fill"></i> Monthly Statements</a></li>
+          <li><a href="{{ url_for('billing.analytics') }}" class="pg-nav-link {% if ep == 'billing.analytics' %}active{% endif %}"><i class="bi bi-pie-chart-fill"></i> Collection Analytics</a></li>
+        </ul>
+      {% endif %}
+
+      <div class="pg-nav-section mt-auto">Account</div>
+      <ul class="pg-nav pb-3">
+        <li><a href="{{ url_for('auth.profile') }}" class="pg-nav-link {% if ep == 'auth.profile' %}active{% endif %}"><i class="bi bi-person-gear"></i> Profile</a></li>
+        <li><a href="{{ url_for('auth.change_password') }}" class="pg-nav-link {% if ep == 'auth.change_password' %}active{% endif %}"><i class="bi bi-key-fill"></i> Change Password</a></li>
+        <li>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="pg-nav-link border-0 bg-transparent w-100 text-start">
+              <i class="bi bi-box-arrow-left"></i> Sign Out
+            </button>
+          </form>
+        </li>
+      </ul>
+    </aside>
+
+    <div class="pg-backdrop no-print" id="pgBackdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="pg-main">
+      <header class="pg-topbar no-print">
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-light border d-lg-none" type="button" id="pgSidebarToggle" aria-label="Toggle Menu">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <span class="fw-semibold text-muted small d-none d-sm-inline">{{ app_tagline }}</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <!-- Notifications Dropdown -->
+          <div class="dropdown">
+            <button class="btn btn-light border pg-notif-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+              <i class="bi bi-bell"></i>
+              {% if unread_notifications_count > 0 %}
+                <span class="pg-notif-dot">{{ unread_notifications_count if unread_notifications_count < 10 else '9+' }}</span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0" style="width: 320px;">
+              <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light">
+                <span class="fw-bold small">Notifications</span>
+                {% if unread_notifications_count > 0 %}
+                  <form method="post" action="{{ url_for('auth.read_all_notifications') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
+                  </form>
+                {% endif %}
+              </div>
+              <div style="max-height: 280px; overflow-y: auto;">
+                {% if nav_notifications %}
+                  {% for n in nav_notifications %}
+                    <div class="px-3 py-2 border-bottom {% if not n.is_read %}bg-primary bg-opacity-10{% endif %}">
+                      <div class="fw-semibold small">{{ n.title }}</div>
+                      <div class="text-muted" style="font-size: 0.78rem;">{{ n.message }}</div>
+                      <div class="d-flex justify-content-between align-items-center mt-1">
+                        <span class="text-muted" style="font-size: 0.7rem;">{{ n.created_at[:16] }}</span>
+                        {% if not n.is_read %}
+                          <form method="post" action="{{ url_for('auth.read_notification', notification_id=n.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-link btn-sm p-0" style="font-size: 0.72rem;">Mark read</button>
+                          </form>
+                        {% endif %}
+                      </div>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  <div class="p-3 text-center text-muted small">No notifications yet.</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <!-- User Menu -->
+          <div class="dropdown">
+            <button class="btn btn-light border d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold" style="width: 28px; height: 28px; font-size: 0.8rem;">
+                {{ current_user.full_name[:1].upper() }}
+              </span>
+              <span class="d-none d-md-inline fw-semibold small">{{ current_user.full_name }}</span>
+              <i class="bi bi-chevron-down small text-muted"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-bold small">{{ current_user.full_name }}</div>
+                <div class="text-muted" style="font-size: 0.76rem;">{{ current_user.email }}</div>
+                <span class="pg-badge badge-soft-primary mt-1">{{ role_labels.get(current_user.role) }}</span>
+              </li>
+              <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}"><i class="bi bi-person me-2"></i>Profile</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}"><i class="bi bi-key me-2"></i>Change Password</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <main class="pg-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="mb-3 no-print">
+              {% for cat, message in messages %}
+                {% set alert_cls = 'danger' if cat == 'error' else cat %}
+                <div class="alert alert-{{ alert_cls }} alert-dismissible fade show shadow-sm border-0 {% if alert_cls != 'danger' %}pg-auto-dismiss{% endif %}" role="alert">
+                  <i class="bi {% if alert_cls == 'success' %}bi-check-circle-fill{% elif alert_cls == 'danger' %}bi-exclamation-octagon-fill{% elif alert_cls == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>
+                  {{ message }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="pg-footer d-flex justify-content-between flex-wrap gap-2 no-print">
+        <span><strong>{{ app_name }}</strong> — {{ app_tagline }}</span>
+        <span>Secure Flask + SQLite Local Deployment</span>
+      </footer>
+    </div>
+  </div>
+  {% else %}
+    {% block auth_content %}{% endblock %}
+  {% endif %}
+
+  <!-- Reusable Confirmation Modal -->
+  <div class="modal fade" id="pgConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="pgConfirmTitle">Confirm Action</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="pgConfirmBody">Are you sure?</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger" id="pgConfirmSubmit">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

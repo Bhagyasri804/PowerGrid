@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Maintenance Requests{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Maintenance Management</h1>
+    <p class="pg-page-subtitle">Schedule and track field maintenance visits, inspections, and meter replacements.</p>
+  </div>
+  <a href="{{ url_for('admin.maintenance_create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Schedule Maintenance</a>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="d-flex gap-2 flex-wrap">
+      <select class="form-select form-select-sm" name="status" style="max-width: 240px;">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-navy btn-sm">Filter</button>
+      <a href="{{ url_for('admin.maintenance') }}" class="btn btn-light border btn-sm">Reset</a>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Code</th><th>Title</th><th>Technician</th><th>Consumer</th><th>Type</th><th>Priority</th><th>Scheduled</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for m in pagination.items %}
+        <tr>
+          <td class="fw-semibold">{{ m.request_code }}</td>
+          <td>{{ m.title }}</td>
+          <td>{{ m.technician_name or 'Unassigned' }}</td>
+          <td>{{ m.consumer_name or 'N/A' }}</td>
+          <td>{{ m.maintenance_type.replace('_', ' ')|title }}</td>
+          <td><span class="pg-badge badge-soft-{{ m.priority|status_badge }}">{{ m.priority|title }}</span></td>
+          <td>{{ m.scheduled_date or '—' }}</td>
+          <td><span class="pg-badge badge-soft-{{ m.status|status_badge }}">{{ m.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-wrench"></i>No maintenance requests found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.maintenance') }}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Payment History{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Payment History</h1>
+    <p class="pg-page-subtitle">Receipts and status of all your online and offline electricity bill payments.</p>
+  </div>
+</div>
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Receipt No</th><th>Bill No</th><th>Period</th><th>Method</th><th>Reference</th><th>Date</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td class="fw-semibold">{{ p.receipt_number }}</td>
+          <td><a href="{{ url_for('consumer.bill_detail', bill_id=p.bill_id) }}">{{ p.bill_number }}</a></td>
+          <td>{{ p.billing_period }}</td>
+          <td>{{ p.payment_method.replace('_', ' ')|title }}</td>
+          <td class="small text-muted">{{ p.transaction_ref }}</td>
+          <td>{{ p.payment_date[:16] }}</td>
+          <td class="text-end fw-semibold">{{ p.amount|money }}</td>
+          <td><span class="pg-badge badge-soft-{{ p.status|status_badge }}">{{ p.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-credit-card"></i>No payments recorded yet.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

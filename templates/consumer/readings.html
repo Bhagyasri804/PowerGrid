@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Meter Reading History{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Meter Reading History</h1>
+    <p class="pg-page-subtitle">Complete log of recorded readings and verification status for your meter.</p>
+  </div>
+</div>
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Period</th><th>Connection</th><th>Meter</th><th>Reading Date</th><th class="text-end">Previous</th><th class="text-end">Current</th><th class="text-end">Consumption</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in readings %}
+        <tr>
+          <td class="fw-semibold">{{ r.billing_period }}</td>
+          <td>{{ r.connection_number }}</td>
+          <td>{{ r.meter_number }}</td>
+          <td>{{ r.reading_date }}</td>
+          <td class="text-end">{{ "%.2f"|format(r.previous_reading) }}</td>
+          <td class="text-end">{{ "%.2f"|format(r.current_reading) }}</td>
+          <td class="text-end fw-semibold text-primary">{{ "%.2f"|format(r.consumption_units) }} kWh</td>
+          <td><span class="pg-badge badge-soft-{{ r.status|status_badge }}">{{ r.status|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-speedometer2"></i>No meter readings recorded yet.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Consumer Profile: {{ consumer.consumer_code }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ consumer.full_name }} <span class="text-muted fs-5">({{ consumer.consumer_code }})</span></h1>
+    <p class="pg-page-subtitle">{{ consumer.service_area }} &bull; {{ consumer.connection_category|title }} &bull; Officer: {{ consumer.billing_officer_name or 'Unassigned' }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.consumer_edit', consumer_id=consumer.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i> Edit</a>
+    <a href="{{ url_for('admin.connection_create') }}" class="btn btn-outline-navy btn-sm"><i class="bi bi-plug me-1"></i> New Connection</a>
+    <a href="{{ url_for('admin.consumers') }}" class="btn btn-light border btn-sm">Back</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Consumer Information</h6><span class="pg-badge badge-soft-{{ consumer.status|status_badge }}">{{ consumer.status|title }}</span></div>
+      <div class="pg-card-body small">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted">Username</dt><dd class="col-7">{{ consumer.username }}</dd>
+          <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ consumer.email }}</dd>
+          <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ consumer.phone or 'N/A' }}</dd>
+          <dt class="col-5 text-muted">Address</dt><dd class="col-7">{{ consumer.address }}, {{ consumer.city }} {{ consumer.state }} {{ consumer.postal_code }}</dd>
+          <dt class="col-5 text-muted">ID Proof</dt><dd class="col-7">{{ consumer.id_proof_number or 'N/A' }}</dd>
+          <dt class="col-5 text-muted">Last Login</dt><dd class="col-7">{{ (consumer.last_login_at or 'Never')[:16] }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Monthly Consumption History (kWh)</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="consumerChart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-header"><h6 class="pg-card-title">Electricity Connections</h6></div>
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Connection No</th><th>Type</th><th>Tariff</th><th>Load</th><th>Meter</th><th>Reading</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for c in connections %}
+        <tr>
+          <td class="fw-semibold">{{ c.connection_number }}</td>
+          <td>{{ c.connection_type|title }}</td>
+          <td>{{ c.tariff_name }}</td>
+          <td>{{ c.sanctioned_load_kw }} kW</td>
+          <td>{{ c.meter_number or 'No meter' }} {% if c.meter_status %}<span class="pg-badge badge-soft-{{ c.meter_status|status_badge }}">{{ c.meter_status|title }}</span>{% endif %}</td>
+          <td>{{ "%.2f"|format(c.current_reading or 0) }}</td>
+          <td><span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No connections linked yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Recent Bills</h6></div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0">
+          <thead><tr><th>Bill No</th><th>Period</th><th>Units</th><th class="text-end">Total</th><th class="text-end">Paid</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for b in bills %}
+            <tr>
+              <td><a href="{{ url_for('admin.bill_detail', bill_id=b.id) }}" class="fw-semibold">{{ b.bill_number }}</a></td>
+              <td>{{ b.billing_period }}</td>
+              <td>{{ "%.1f"|format(b.units_consumed) }} kWh</td>
+              <td class="text-end">{{ b.total_amount|money }}</td>
+              <td class="text-end">{{ b.amount_paid|money }}</td>
+              <td><span class="pg-badge badge-soft-{{ b.status|status_badge }}">{{ b.status|title }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No bills yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Complaints</h6></div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0">
+          <thead><tr><th>Code</th><th>Subject</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for cmp in complaints %}
+            <tr>
+              <td><a href="{{ url_for('admin.complaint_detail', complaint_id=cmp.id) }}">{{ cmp.complaint_code }}</a></td>
+              <td>{{ cmp.subject[:32] }}</td>
+              <td><span class="pg-badge badge-soft-{{ cmp.status|status_badge }}">{{ cmp.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-3">No complaints filed.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const ch = {{ consumption_chart|tojson }};
+  PowerGridCharts.renderBar("consumerChart", ch.labels, ch.values, "kWh", false, "#315FCA");
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Consumer' if consumer else 'Add Consumer' }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ 'Edit Consumer: ' + consumer.consumer_code if consumer else 'Register New Consumer' }}</h1>
+    <p class="pg-page-subtitle">Configure account credentials, service area, category, and assigned billing officer.</p>
+  </div>
+  <a href="{{ url_for('admin.consumers') }}" class="btn btn-light border btn-sm">Back to Consumers</a>
+</div>
+
+<div class="pg-card">
+  <div class="pg-card-body">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Full Name *</label>
+          <input type="text" class="form-control" name="full_name" value="{{ form_data.get('full_name', '') }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Username {% if not consumer %}*{% endif %}</label>
+          <input type="text" class="form-control" name="username" value="{{ form_data.get('username', '') }}" {% if consumer %}disabled{% else %}required{% endif %}>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Email *</label>
+          <input type="email" class="form-control" name="email" value="{{ form_data.get('email', '') }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Phone</label>
+          <input type="text" class="form-control" name="phone" value="{{ form_data.get('phone', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Password {% if consumer %}(leave blank to keep){% else %}*{% endif %}</label>
+          <input type="password" class="form-control" name="password" {% if not consumer %}required minlength="6"{% endif %}>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">ID Proof Number</label>
+          <input type="text" class="form-control" name="id_proof_number" value="{{ form_data.get('id_proof_number', '') }}">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold small">Address *</label>
+          <input type="text" class="form-control" name="address" value="{{ form_data.get('address', '') }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Service Area</label>
+          <select class="form-select" name="service_area">
+            {% for a in areas %}
+              <option value="{{ a }}" {% if form_data.get('service_area') == a %}selected{% endif %}>{{ a }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">City</label>
+          <input type="text" class="form-control" name="city" value="{{ form_data.get('city', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">State</label>
+          <input type="text" class="form-control" name="state" value="{{ form_data.get('state', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Postal Code</label>
+          <input type="text" class="form-control" name="postal_code" value="{{ form_data.get('postal_code', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Connection Category</label>
+          <select class="form-select" name="connection_category">
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if form_data.get('connection_category') == cat %}selected{% endif %}>{{ cat|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Account Status</label>
+          <select class="form-select" name="status">
+            {% for st in ['active', 'inactive', 'suspended'] %}
+              <option value="{{ st }}" {% if form_data.get('status', 'active') == st %}selected{% endif %}>{{ st|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Assigned Billing Officer</label>
+          <select class="form-select" name="assigned_billing_officer_id">
+            <option value="">-- Unassigned --</option>
+            {% for bo in officers %}
+              <option value="{{ bo.id }}" {% if form_data.get('assigned_billing_officer_id')|string == bo.id|string %}selected{% endif %}>{{ bo.full_name }} ({{ bo.username }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> {{ 'Save Changes' if consumer else 'Create Consumer' }}</button>
+        <a href="{{ url_for('admin.consumers') }}" class="btn btn-light border">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

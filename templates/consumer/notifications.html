@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Notifications</h1>
+    <p class="pg-page-subtitle">Bill generation alerts, payment confirmations, and complaint updates.</p>
+  </div>
+  {% if notifications %}
+  <form method="post" action="{{ url_for('consumer.notifications_read_all') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline-navy btn-sm"><i class="bi bi-check2-all me-1"></i> Mark All Read</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="pg-card">
+  <div class="list-group list-group-flush">
+    {% for n in notifications %}
+    <div class="list-group-item d-flex justify-content-between align-items-start gap-3 {% if not n.is_read %}bg-primary bg-opacity-10{% endif %}">
+      <div>
+        <div class="fw-semibold">{{ n.title }} {% if not n.is_read %}<span class="badge bg-primary ms-1">New</span>{% endif %}</div>
+        <div class="small text-muted">{{ n.message }}</div>
+        <div class="text-muted mt-1" style="font-size:0.74rem;">{{ n.category|title }} &bull; {{ n.created_at[:16] }}</div>
+      </div>
+      {% if not n.is_read %}
+      <form method="post" action="{{ url_for('auth.read_notification', notification_id=n.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-light border btn-sm">Mark read</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="pg-empty-state"><i class="bi bi-bell"></i>No notifications yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Technician' if technician else 'Register Technician' }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ 'Edit Technician: ' + technician.employee_code if technician else 'Register New Technician' }}</h1>
+    <p class="pg-page-subtitle">Configure technician credentials, specialization, and primary service area.</p>
+  </div>
+  <a href="{{ url_for('admin.technicians') }}" class="btn btn-light border btn-sm">Back</a>
+</div>
+
+<div class="pg-card">
+  <div class="pg-card-body">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Full Name *</label>
+          <input type="text" class="form-control" name="full_name" value="{{ form_data.get('full_name', '') }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Username {% if not technician %}*{% endif %}</label>
+          <input type="text" class="form-control" name="username" value="{{ form_data.get('username', '') }}" {% if technician %}disabled{% else %}required{% endif %}>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Email *</label>
+          <input type="email" class="form-control" name="email" value="{{ form_data.get('email', '') }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Phone</label>
+          <input type="text" class="form-control" name="phone" value="{{ form_data.get('phone', '') }}">
+        </div>
+        {% if not technician %}
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Initial Password *</label>
+          <input type="password" class="form-control" name="password" required minlength="6">
+        </div>
+        {% endif %}
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Specialization</label>
+          <input type="text" class="form-control" name="specialization" value="{{ form_data.get('specialization', 'Smart Metering & Maintenance') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Primary Service Area</label>
+          <select class="form-select" name="service_area">
+            {% for a in areas %}<option value="{{ a }}" {% if form_data.get('service_area') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Hired Date</label>
+          <input type="date" class="form-control" name="hired_date" value="{{ form_data.get('hired_date', '') }}">
+        </div>
+        {% if technician %}
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Status</label>
+          <select class="form-select" name="status">
+            <option value="active" {% if form_data.get('status') == 'active' %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if form_data.get('status') == 'inactive' %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+        {% endif %}
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> {{ 'Save Changes' if technician else 'Register Technician' }}</button>
+        <a href="{{ url_for('admin.technicians') }}" class="btn btn-light border">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

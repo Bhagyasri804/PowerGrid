@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block auth_content %}
+<div class="pg-auth-page">
+  <div class="pg-auth-card row g-0">
+    <div class="col-lg-5 pg-auth-left d-flex flex-column justify-content-between">
+      <div>
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="PowerGrid" width="44" height="44">
+          <div>
+            <h2 class="fw-bold mb-0">{{ app_name }}</h2>
+            <div class="small text-white-50">Smart Electricity Management</div>
+          </div>
+        </div>
+        <h4 class="fw-semibold mb-3">Unified Operations for Modern Power Utilities</h4>
+        <p class="text-white-50 small mb-4">
+          Connected dashboards for Administrators, Field Technicians, Billing Officers, and Consumers backed by real-time SQLite metering, configurable tariff slabs, and secure role-based access.
+        </p>
+        <div class="d-flex flex-column gap-2 small">
+          <div><i class="bi bi-check-circle-fill me-2 text-info"></i>Slab-based electricity billing &amp; late fees</div>
+          <div><i class="bi bi-check-circle-fill me-2 text-info"></i>Meter verification &amp; fault tracking</div>
+          <div><i class="bi bi-check-circle-fill me-2 text-info"></i>Downloadable PDF bills &amp; CSV exports</div>
+          <div><i class="bi bi-check-circle-fill me-2 text-info"></i>Live Chart.js consumption &amp; revenue analytics</div>
+        </div>
+      </div>
+      <div class="pt-4 mt-4 border-top border-white border-opacity-25 small text-white-50">
+        Four isolated dashboards &bull; CSRF protected &bull; Salted password hashing
+      </div>
+    </div>
+
+    <div class="col-lg-7 pg-auth-right d-flex flex-column justify-content-center">
+      <div class="mb-4">
+        <h3 class="fw-bold mb-1">Welcome Back</h3>
+        <p class="text-muted small mb-0">Sign in with your username or email address to open your role dashboard.</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, message in messages %}
+            <div class="alert alert-{{ 'danger' if cat == 'error' else cat }} alert-dismissible fade show py-2 small" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+
+        <div class="mb-3">
+          <label for="username" class="form-label fw-semibold small">Username or Email</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+            <input type="text" class="form-control" id="username" name="username" value="{{ identifier }}" placeholder="e.g. admin or consumer1" required autofocus>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="password" class="form-label fw-semibold small">Password</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+            <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="remember" name="remember" value="1">
+            <label class="form-check-label small text-muted" for="remember">Keep me signed in</label>
+          </div>
+          <span class="small text-muted">Role auto-redirect enabled</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to PowerGrid
+        </button>
+      </form>
+
+      <div class="mt-4 p-3 rounded-3 bg-light border small">
+        <div class="fw-semibold text-navy mb-2"><i class="bi bi-info-circle me-1"></i> Demo Roles (after running <code>flask --app app seed-db</code>)</div>
+        <div class="row g-2 text-muted" style="font-size: 0.78rem;">
+          <div class="col-6"><strong>Admin:</strong> <code>admin</code> / <code>Admin@123</code></div>
+          <div class="col-6"><strong>Billing:</strong> <code>billing1</code> / <code>Billing@123</code></div>
+          <div class="col-6"><strong>Technician:</strong> <code>tech1</code> / <code>Tech@123</code></div>
+          <div class="col-6"><strong>Consumer:</strong> <code>consumer1</code> / <code>Consumer@123</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

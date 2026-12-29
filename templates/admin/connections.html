@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Electricity Connections{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Electricity Connections</h1>
+    <p class="pg-page-subtitle">Manage supply connections, sanctioned load, tariffs, and linked smart meters.</p>
+  </div>
+  <a href="{{ url_for('admin.connection_create') }}" class="btn btn-primary"><i class="bi bi-plug me-1"></i> New Connection</a>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-5"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Connection no, consumer code, name, or area..."></div>
+      <div class="col-md-3">
+        <select class="form-select form-select-sm" name="type">
+          <option value="">All Categories</option>
+          {% for cat in categories %}<option value="{{ cat }}" {% if ctype == cat %}selected{% endif %}>{{ cat|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in ['active','disconnected','pending','suspended'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.connections') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Connection No</th><th>Consumer</th><th>Category</th><th>Tariff Plan</th><th>Load</th><th>Area</th><th>Meter</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for c in pagination.items %}
+        <tr>
+          <td class="fw-semibold">{{ c.connection_number }}</td>
+          <td><div>{{ c.consumer_name }}</div><div class="small text-muted">{{ c.consumer_code }}</div></td>
+          <td>{{ c.connection_type|title }}</td>
+          <td>{{ c.tariff_name }}</td>
+          <td>{{ c.sanctioned_load_kw }} kW</td>
+          <td>{{ c.service_area }}</td>
+          <td>{% if c.meter_number %}{{ c.meter_number }} <span class="pg-badge badge-soft-{{ c.meter_status|status_badge }}">{{ c.meter_status|title }}</span>{% else %}<span class="text-muted small">Unmetered</span>{% endif %}</td>
+          <td><span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status|title }}</span></td>
+          <td class="text-end"><a href="{{ url_for('admin.connection_edit', connection_id=c.id) }}" class="btn btn-light border btn-sm"><i class="bi bi-pencil"></i></a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9"><div class="pg-empty-state"><i class="bi bi-plug"></i>No connections found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.connections') }}</div>
+</div>
+{% endblock %}

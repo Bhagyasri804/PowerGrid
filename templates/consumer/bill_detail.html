@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Bill {{ bill.bill_number }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ bill.bill_number }}</h1>
+    <p class="pg-page-subtitle">Billing Period: {{ bill.billing_period }} &bull; Due Date: {{ bill.due_date }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('consumer.bill_pdf', bill_id=bill.id) }}" class="btn btn-outline-danger btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i> Download PDF</a>
+    {% if bill.total_amount > bill.amount_paid and bill.status != 'cancelled' %}
+      <a href="{{ url_for('consumer.pay_bill', bill_id=bill.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-credit-card me-1"></i> Pay Now</a>
+    {% endif %}
+    <a href="{{ url_for('consumer.bills') }}" class="btn btn-light border btn-sm">Back</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Detailed Charge Breakdown</h6><span class="pg-badge badge-soft-{{ bill.status|status_badge }}">{{ bill.status|title }}</span></div>
+      <div class="pg-card-body">
+        <div class="row g-2 small mb-3">
+          <div class="col-md-4"><strong>Connection:</strong> {{ bill.connection_number }}</div>
+          <div class="col-md-4"><strong>Meter:</strong> {{ bill.meter_number or 'N/A' }}</div>
+          <div class="col-md-4"><strong>Tariff:</strong> {{ bill.tariff_name }}</div>
+          <div class="col-md-4"><strong>Previous Reading:</strong> {{ "%.2f"|format(bill.previous_reading) }}</div>
+          <div class="col-md-4"><strong>Current Reading:</strong> {{ "%.2f"|format(bill.current_reading) }}</div>
+          <div class="col-md-4"><strong>Units Consumed:</strong> <span class="text-primary fw-bold">{{ "%.2f"|format(bill.units_consumed) }} kWh</span></div>
+        </div>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-bordered small mb-0">
+            <thead class="table-light"><tr><th>Slab Range</th><th class="text-end">Units (kWh)</th><th class="text-end">Rate</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+              {% for s in breakdown.slabs %}
+              <tr><td>{{ s.label }}</td><td class="text-end">{{ "%.2f"|format(s.units) }}</td><td class="text-end">{{ s.rate|money }}</td><td class="text-end fw-semibold">{{ s.amount|money }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <table class="table table-sm small mb-0">
+          <tr><td>Energy Charge</td><td class="text-end">{{ bill.energy_charge|money }}</td></tr>
+          <tr><td>Fixed Charge</td><td class="text-end">{{ bill.fixed_charge|money }}</td></tr>
+          <tr><td>{{ breakdown.additional_charge_label or 'Additional Charges' }}</td><td class="text-end">{{ bill.additional_charge|money }}</td></tr>
+          <tr><td>Electricity Tax ({{ breakdown.tax_percent }}%)</td><td class="text-end">{{ bill.tax_amount|money }}</td></tr>
+          <tr><td>Late Fee</td><td class="text-end">{{ bill.late_fee|money }}</td></tr>
+          <tr class="table-light fw-bold"><td>Total Payable</td><td class="text-end">{{ bill.total_amount|money }}</td></tr>
+          <tr class="text-success fw-semibold"><td>Amount Paid</td><td class="text-end">{{ bill.amount_paid|money }}</td></tr>
+          <tr class="fw-bold"><td>Balance Remaining</td><td class="text-end">{{ [0, bill.total_amount - bill.amount_paid]|max|money }}</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Payment Records</h6></div>
+      <div class="pg-card-body">
+        {% for p in payments %}
+          <div class="border rounded p-2 mb-2 small">
+            <div class="d-flex justify-content-between"><strong>{{ p.receipt_number }}</strong><span class="pg-badge badge-soft-{{ p.status|status_badge }}">{{ p.status }}</span></div>
+            <div class="text-muted">{{ p.payment_method.replace('_',' ')|title }} &bull; {{ p.payment_date[:16] }}</div>
+            <div class="fw-bold">{{ p.amount|money }}</div>
+          </div>
+        {% else %}
+          <div class="text-muted small text-center py-3">No payments yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

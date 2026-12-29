@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Meters{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Meter Inventory</h1>
+    <p class="pg-page-subtitle">Track deployed smart, digital, and analog meters along with fault status.</p>
+  </div>
+  <a href="{{ url_for('admin.meter_create') }}" class="btn btn-primary"><i class="bi bi-speedometer2 me-1"></i> Register Meter</a>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search meter number, connection number, or consumer..."></div>
+      <div class="col-md-3">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in ['active','faulty','damaged','replaced','inactive'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.meters') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Meter No</th><th>Connection</th><th>Consumer</th><th>Type</th><th>Current Reading</th><th>Status</th><th>Fault Notes</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for m in meters %}
+        <tr>
+          <td class="fw-semibold">{{ m.meter_number }}</td>
+          <td>{{ m.connection_number }}</td>
+          <td><div>{{ m.consumer_name }}</div><div class="small text-muted">{{ m.consumer_code }}</div></td>
+          <td>{{ m.meter_type|title }}</td>
+          <td class="fw-semibold">{{ "%.2f"|format(m.current_reading) }}</td>
+          <td><span class="pg-badge badge-soft-{{ m.status|status_badge }}">{{ m.status|title }}</span></td>
+          <td class="small text-muted">{{ m.fault_notes or '—' }}</td>
+          <td class="text-end"><a href="{{ url_for('admin.meter_edit', meter_id=m.id) }}" class="btn btn-light border btn-sm"><i class="bi bi-pencil"></i></a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-speedometer2"></i>No meters registered.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

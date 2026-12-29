@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Complaints{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Consumer Complaints</h1>
+    <p class="pg-page-subtitle">Review incoming electricity issues, assign technicians, and track resolution progress.</p>
+  </div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search code, subject, or consumer..."></div>
+      <div class="col-md-4">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in statuses %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Code</th><th>Subject</th><th>Consumer</th><th>Category</th><th>Priority</th><th>Technician</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for c in pagination.items %}
+        <tr>
+          <td class="fw-semibold">{{ c.complaint_code }}</td>
+          <td>{{ c.subject }}</td>
+          <td><div>{{ c.consumer_name }}</div><div class="small text-muted">{{ c.service_area }}</div></td>
+          <td>{{ c.category.replace('_', ' ')|title }}</td>
+          <td><span class="pg-badge badge-soft-{{ c.priority|status_badge }}">{{ c.priority|title }}</span></td>
+          <td>{{ c.technician_name or 'Unassigned' }}</td>
+          <td><span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status }}</span></td>
+          <td class="text-end"><a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="btn btn-outline-navy btn-sm">Manage</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-chat-square-text"></i>No complaints found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.complaints') }}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Report Faulty Meter{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Report Faulty or Damaged Meter</h1>
+    <p class="pg-page-subtitle">Flag malfunctioning meter hardware so administrators can schedule repair or replacement.</p>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="pg-card">
+      <div class="pg-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Select Meter *</label>
+            <select class="form-select" name="meter_id" required>
+              <option value="">-- Choose Authorized Meter --</option>
+              {% for m in meters %}
+                <option value="{{ m.id }}">{{ m.meter_number }} — {{ m.consumer_name }} ({{ m.connection_number }}) [{{ m.status|title }}]</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Observed Condition *</label>
+            <select class="form-select" name="condition" required>
+              <option value="faulty">Faulty (Display / Reading / Calibration issue)</option>
+              <option value="damaged">Damaged (Physical / Burn / Tamper damage)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Fault Description *</label>
+            <textarea class="form-control" name="fault_notes" rows="4" placeholder="Describe the issue observed during site inspection..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-exclamation-triangle me-1"></i> Submit Fault Report</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Currently Flagged Meters</h6></div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0 small">
+          <thead><tr><th>Meter</th><th>Consumer</th><th>Status</th><th>Notes</th></tr></thead>
+          <tbody>
+            {% set flagged = meters|selectattr('status', 'in', ['faulty', 'damaged'])|list %}
+            {% for m in flagged %}
+            <tr><td class="fw-semibold">{{ m.meter_number }}</td><td>{{ m.consumer_name }}</td><td><span class="pg-badge badge-soft-danger">{{ m.status|title }}</span></td><td>{{ m.fault_notes }}</td></tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No meters currently flagged as faulty or damaged.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

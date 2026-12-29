@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Technician: {{ technician.employee_code }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ technician.full_name }} <span class="text-muted fs-5">({{ technician.employee_code }})</span></h1>
+    <p class="pg-page-subtitle">{{ technician.specialization }} &bull; Primary Area: {{ technician.service_area }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin.technician_edit', technician_id=technician.id) }}" class="btn btn-primary btn-sm">Edit</a>
+    <form method="post" action="{{ url_for('admin.technician_toggle_status', technician_id=technician.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-navy btn-sm">{{ 'Deactivate' if technician.status == 'active' else 'Activate' }}</button>
+    </form>
+    <a href="{{ url_for('admin.technicians') }}" class="btn btn-light border btn-sm">Back</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Assign Service Area / Coverage</h6></div>
+      <div class="pg-card-body">
+        <form method="post" action="{{ url_for('admin.technician_assign_area', technician_id=technician.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Service Area</label>
+            <select class="form-select form-select-sm" name="service_area" required>
+              {% for a in areas %}<option value="{{ a }}" {% if technician.service_area == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Assignment Type</label>
+            <select class="form-select form-select-sm" name="assignment_type">
+              <option value="area_coverage">Area Coverage</option>
+              <option value="inspection">Inspection</option>
+              <option value="meter_reading">Meter Reading</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Specific Consumer (Optional)</label>
+            <select class="form-select form-select-sm" name="consumer_id">
+              <option value="">All consumers in area</option>
+              {% for c in consumers %}<option value="{{ c.id }}">{{ c.full_name }} ({{ c.consumer_code }} - {{ c.service_area }})</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Notes</label>
+            <textarea class="form-control form-control-sm" name="notes" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100">Assign Service Area</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Service Assignments</h6></div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0">
+          <thead><tr><th>Area</th><th>Type</th><th>Consumer</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for sa in assignments %}
+            <tr>
+              <td class="fw-semibold">{{ sa.service_area }}</td>
+              <td>{{ sa.assignment_type.replace('_', ' ')|title }}</td>
+              <td>{{ sa.consumer_name or 'Zone-wide' }}</td>
+              <td>{{ sa.assigned_date }}</td>
+              <td><span class="pg-badge badge-soft-{{ sa.status|status_badge }}">{{ sa.status|title }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No assignments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="pg-card-header"><h6 class="pg-card-title">Assigned Maintenance Tasks</h6></div>
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Code</th><th>Title</th><th>Consumer</th><th>Priority</th><th>Scheduled</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr>
+          <td class="fw-semibold">{{ task.request_code }}</td>
+          <td>{{ task.title }}</td>
+          <td>{{ task.consumer_name or 'N/A' }}</td>
+          <td><span class="pg-badge badge-soft-{{ task.priority|status_badge }}">{{ task.priority|title }}</span></td>
+          <td>{{ task.scheduled_date or '—' }}</td>
+          <td><span class="pg-badge badge-soft-{{ task.status|status_badge }}">{{ task.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No maintenance tasks assigned.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

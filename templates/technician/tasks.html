@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Maintenance Tasks{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">
+      {% if view_mode == 'pending' %}Pending Maintenance Tasks{% elif view_mode == 'completed' %}Completed Maintenance Tasks{% else %}Assigned Maintenance Tasks{% endif %}
+    </h1>
+    <p class="pg-page-subtitle">Only tasks assigned directly to you are accessible here.</p>
+  </div>
+  <div class="btn-group btn-group-sm">
+    <a href="{{ url_for('technician.tasks') }}" class="btn {% if view_mode == 'all' and not status_filter %}btn-navy{% else %}btn-light border{% endif %}">All</a>
+    <a href="{{ url_for('technician.tasks', view='pending') }}" class="btn {% if view_mode == 'pending' %}btn-navy{% else %}btn-light border{% endif %}">Pending</a>
+    <a href="{{ url_for('technician.tasks', view='completed') }}" class="btn {% if view_mode == 'completed' %}btn-navy{% else %}btn-light border{% endif %}">Completed</a>
+  </div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-2">
+    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+      <label class="small fw-semibold">Filter by status:</label>
+      <select class="form-select form-select-sm" name="status" style="max-width: 220px;">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}<option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-navy btn-sm">Apply</button>
+      <a href="{{ url_for('technician.tasks') }}" class="btn btn-light border btn-sm">Reset</a>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Code</th><th>Title</th><th>Consumer &amp; Address</th><th>Meter</th><th>Priority</th><th>Scheduled</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td class="fw-semibold">{{ t.request_code }}</td>
+          <td><div class="fw-semibold">{{ t.title }}</div><div class="small text-muted">{{ t.maintenance_type.replace('_',' ')|title }}</div></td>
+          <td><div>{{ t.consumer_name or 'N/A' }}</div><div class="small text-muted">{{ t.service_address or t.service_area or '' }}</div></td>
+          <td>{% if t.meter_number %}{{ t.meter_number }} <span class="pg-badge badge-soft-{{ t.meter_status|status_badge }}">{{ t.meter_status|title }}</span>{% else %}—{% endif %}</td>
+          <td><span class="pg-badge badge-soft-{{ t.priority|status_badge }}">{{ t.priority|title }}</span></td>
+          <td>{{ t.scheduled_date or '—' }}</td>
+          <td><span class="pg-badge badge-soft-{{ t.status|status_badge }}">{{ t.status }}</span></td>
+          <td class="text-end"><a href="{{ url_for('technician.task_detail', task_id=t.id) }}" class="btn btn-primary btn-sm">Update</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-list-check"></i>No matching maintenance tasks.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
