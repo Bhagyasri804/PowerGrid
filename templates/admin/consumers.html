@@ -13,11 +13,11 @@
 <div class="pg-card mb-3">
   <div class="pg-card-body py-3">
     <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-5">
+      <div class="col-md-4">
         <label class="form-label small fw-semibold mb-1">Search Consumers</label>
         <input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Name, code, email, username, or area...">
       </div>
-      <div class="col-md-3">
+      <div class="col-md-2">
         <label class="form-label small fw-semibold mb-1">Connection Type</label>
         <select class="form-select form-select-sm" name="category">
           <option value="">All Categories</option>
@@ -35,6 +35,14 @@
           {% endfor %}
         </select>
       </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Sort By</label>
+        <select class="form-select form-select-sm" name="sort">
+          <option value="">Newest First</option>
+          <option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Name (A–Z)</option>
+          <option value="name_desc" {% if sort == 'name_desc' %}selected{% endif %}>Name (Z–A)</option>
+        </select>
+      </div>
       <div class="col-md-2 d-flex gap-1">
         <button type="submit" class="btn btn-navy btn-sm flex-grow-1"><i class="bi bi-search me-1"></i>Filter</button>
         <a href="{{ url_for('admin.consumers') }}" class="btn btn-light border btn-sm">Reset</a>
@@ -47,8 +55,24 @@
   <div class="table-responsive">
     <table class="table pg-table mb-0">
       <thead>
+        {% set next_sort = 'name_desc' if sort == 'name_asc' else 'name_asc' %}
         <tr>
-          <th>Code</th><th>Consumer</th><th>Category</th><th>Service Area</th><th>Connections</th><th>Billing Officer</th><th>Status</th><th class="text-end">Actions</th>
+          <th>Code</th>
+          <th aria-sort="{{ 'ascending' if sort == 'name_asc' else ('descending' if sort == 'name_desc' else 'none') }}">
+            <a href="{{ url_for('admin.consumers', q=search or None, category=category or None, status=status or None, sort=next_sort) }}"
+               class="text-decoration-none text-reset d-inline-flex align-items-center gap-1"
+               title="Sort by consumer name ({{ 'descending' if sort == 'name_asc' else 'ascending' }})">
+              Consumer
+              {% if sort == 'name_asc' %}
+                <i class="bi bi-sort-alpha-down text-primary"></i>
+              {% elif sort == 'name_desc' %}
+                <i class="bi bi-sort-alpha-up-alt text-primary"></i>
+              {% else %}
+                <i class="bi bi-arrow-down-up text-muted opacity-50"></i>
+              {% endif %}
+            </a>
+          </th>
+          <th>Category</th><th>Service Area</th><th>Connections</th><th>Billing Officer</th><th>Status</th><th class="text-end">Actions</th>
         </tr>
       </thead>
       <tbody>
