@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Complaint {{ complaint.complaint_code }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ complaint.complaint_code }} — {{ complaint.subject }}</h1>
+    <p class="pg-page-subtitle">{{ complaint.consumer_name }} ({{ complaint.consumer_code }}) &bull; {{ complaint.service_area }}</p>
+  </div>
+  <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border btn-sm">Back to Complaints</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Complaint Details</h6><span class="pg-badge badge-soft-{{ complaint.status|status_badge }}">{{ complaint.status }}</span></div>
+      <div class="pg-card-body">
+        <div class="row g-2 small mb-3">
+          <div class="col-md-4"><strong>Category:</strong> {{ complaint.category.replace('_', ' ')|title }}</div>
+          <div class="col-md-4"><strong>Priority:</strong> <span class="pg-badge badge-soft-{{ complaint.priority|status_badge }}">{{ complaint.priority|title }}</span></div>
+          <div class="col-md-4"><strong>Connection:</strong> {{ complaint.connection_number or 'N/A' }}</div>
+          <div class="col-md-6"><strong>Email:</strong> {{ complaint.consumer_email }}</div>
+          <div class="col-md-6"><strong>Phone:</strong> {{ complaint.consumer_phone or 'N/A' }}</div>
+        </div>
+        <h6 class="fw-bold small">Description</h6>
+        <p class="p-3 bg-light rounded border small">{{ complaint.description }}</p>
+        {% if complaint.resolution_notes %}
+          <h6 class="fw-bold small">Resolution Notes</h6>
+          <p class="p-3 bg-success bg-opacity-10 rounded border border-success border-opacity-25 small mb-0">{{ complaint.resolution_notes }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Assign Technician &amp; Update Status</h6></div>
+      <div class="pg-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Assign Technician</label>
+            <select class="form-select" name="assigned_technician_id">
+              <option value="">-- Unassigned --</option>
+              {% for t in technicians %}
+                <option value="{{ t.id }}" {% if complaint.assigned_technician_id == t.id %}selected{% endif %}>{{ t.full_name }} ({{ t.service_area }} — {{ t.employee_code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Status</label>
+            <select class="form-select" name="status">
+              {% for st in statuses %}<option value="{{ st }}" {% if complaint.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Resolution / Dispatch Notes</label>
+            <textarea class="form-control" name="resolution_notes" rows="3">{{ complaint.resolution_notes or '' }}</textarea>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="create_maintenance" name="create_maintenance" value="1" checked>
+            <label class="form-check-label small" for="create_maintenance">Create linked maintenance visit for assigned technician</label>
+          </div>
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2-square me-1"></i> Save Assignment &amp; Status</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Verify Meter Readings{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Meter Reading Verification</h1>
+    <p class="pg-page-subtitle">Only verified meter readings can generate final electricity bills.</p>
+  </div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-5"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search consumer, code, connection, or meter..."></div>
+      <div class="col-md-4">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in ['pending','verified','rejected'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('billing.readings') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Period</th><th>Consumer</th><th>Connection / Meter</th><th class="text-end">Prev</th><th class="text-end">Curr</th><th class="text-end">Units</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for r in readings %}
+        <tr>
+          <td class="fw-semibold">{{ r.billing_period }}</td>
+          <td><div>{{ r.consumer_name }}</div><div class="small text-muted">{{ r.consumer_code }}</div></td>
+          <td><div>{{ r.connection_number }}</div><div class="small text-muted">{{ r.meter_number }} {% if r.is_faulty %}<span class="badge bg-danger">Faulty</span>{% endif %}</div></td>
+          <td class="text-end">{{ "%.2f"|format(r.previous_reading) }}</td>
+          <td class="text-end">{{ "%.2f"|format(r.current_reading) }}</td>
+          <td class="text-end fw-bold text-primary">{{ "%.2f"|format(r.consumption_units) }} kWh</td>
+          <td><span class="pg-badge badge-soft-{{ r.status|status_badge }}">{{ r.status|title }}</span></td>
+          <td class="text-end">
+            {% if r.status == 'pending' %}
+              <div class="d-inline-flex gap-1">
+                <form method="post" action="{{ url_for('billing.verify_reading', reading_id=r.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="verify">
+                  <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> Verify</button>
+                </form>
+                <form method="post" action="{{ url_for('billing.verify_reading', reading_id=r.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="reject">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                </form>
+              </div>
+            {% elif r.status == 'verified' and not r.bill_id %}
+              <a href="{{ url_for('billing.generate_bill', reading_id=r.id) }}" class="btn btn-primary btn-sm">Generate Bill</a>
+            {% elif r.bill_id %}
+              <a href="{{ url_for('billing.bill_detail', bill_id=r.bill_id) }}" class="btn btn-light border btn-sm">{{ r.bill_number }}</a>
+            {% else %}
+              <span class="text-muted small">Rejected</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-check2-square"></i>No meter readings found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

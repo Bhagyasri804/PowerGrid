@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Meter Readings{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Meter Readings &amp; Consumption</h1>
+    <p class="pg-page-subtitle">Monitor recorded field readings, verification status, and monthly grid demand.</p>
+  </div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-header"><h6 class="pg-card-title">System-Wide Monthly Consumption (kWh)</h6></div>
+  <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="readingsChart"></canvas></div></div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-4">
+        <select class="form-select form-select-sm" name="period">
+          <option value="">All Billing Periods</option>
+          {% for p in periods %}<option value="{{ p }}" {% if period == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in ['pending','verified','rejected'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Apply Filters</button>
+        <a href="{{ url_for('admin.readings') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Period</th><th>Consumer</th><th>Connection / Meter</th><th class="text-end">Prev</th><th class="text-end">Curr</th><th class="text-end">Units</th><th>Recorded By</th><th>Verified By</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in pagination.items %}
+        <tr>
+          <td class="fw-semibold">{{ r.billing_period }}</td>
+          <td><div>{{ r.consumer_name }}</div><div class="small text-muted">{{ r.consumer_code }}</div></td>
+          <td><div>{{ r.connection_number }}</div><div class="small text-muted">{{ r.meter_number }} {% if r.is_faulty %}<span class="badge bg-danger">Faulty</span>{% endif %}</div></td>
+          <td class="text-end">{{ "%.2f"|format(r.previous_reading) }}</td>
+          <td class="text-end">{{ "%.2f"|format(r.current_reading) }}</td>
+          <td class="text-end fw-semibold">{{ "%.2f"|format(r.consumption_units) }} kWh</td>
+          <td>{{ r.recorded_by_name or 'System' }}</td>
+          <td>{{ r.verified_by_name or '—' }}</td>
+          <td><span class="pg-badge badge-soft-{{ r.status|status_badge }}">{{ r.status|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9"><div class="pg-empty-state"><i class="bi bi-journal-text"></i>No readings found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.readings') }}</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const rc = {{ consumption_chart|tojson }};
+  PowerGridCharts.renderLine("readingsChart", rc.labels, rc.values, "kWh", "#315FCA");
+</script>
+{% endblock %}

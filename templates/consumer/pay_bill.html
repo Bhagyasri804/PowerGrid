@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Pay Bill {{ bill.bill_number }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Simulated Online Bill Payment</h1>
+    <p class="pg-page-subtitle">Bill {{ bill.bill_number }} &bull; Billing Period {{ bill.billing_period }}</p>
+  </div>
+  <a href="{{ url_for('consumer.bill_detail', bill_id=bill.id) }}" class="btn btn-light border btn-sm">Back to Bill</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="pg-card">
+      <div class="pg-card-header"><h6 class="pg-card-title">Complete Simulated Payment</h6><span class="pg-badge badge-soft-info">Demo Mode — No Real Charges</span></div>
+      <div class="pg-card-body">
+        <div class="alert alert-info small">
+          <i class="bi bi-shield-check me-1"></i>
+          <strong>Important:</strong> This is a simulated payment flow. Do <strong>not</strong> enter real card numbers, UPI PINs, or banking passwords.
+        </div>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Payment Amount ({{ currency }})</label>
+            <input type="number" step="0.01" min="0.01" max="{{ "%.2f"|format(balance) }}" class="form-control fw-bold" name="amount" value="{{ "%.2f"|format(balance) }}" required>
+            <div class="form-text">Remaining balance due: <strong>{{ balance|money }}</strong></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Simulated Payment Method</label>
+            <div class="row g-2">
+              <div class="col-md-4"><label class="border rounded p-2 w-100 d-flex align-items-center gap-2"><input type="radio" name="payment_method" value="simulated_upi" checked> <span class="small fw-semibold">Simulated UPI</span></label></div>
+              <div class="col-md-4"><label class="border rounded p-2 w-100 d-flex align-items-center gap-2"><input type="radio" name="payment_method" value="simulated_card"> <span class="small fw-semibold">Simulated Card</span></label></div>
+              <div class="col-md-4"><label class="border rounded p-2 w-100 d-flex align-items-center gap-2"><input type="radio" name="payment_method" value="simulated_netbanking"> <span class="small fw-semibold">Net Banking</span></label></div>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label small fw-semibold">Simulated Transaction Outcome</label>
+            <select class="form-select" name="simulate_outcome">
+              <option value="Paid">Simulate Successful Payment (Paid)</option>
+              <option value="Failed">Simulate Payment Failure (Failed)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+            <i class="bi bi-lock-fill me-1"></i> Confirm Simulated Payment
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="pg-card p-4">
+      <h6 class="fw-bold mb-3">Bill Summary</h6>
+      <dl class="row small mb-0">
+        <dt class="col-6 text-muted">Bill Number</dt><dd class="col-6 text-end">{{ bill.bill_number }}</dd>
+        <dt class="col-6 text-muted">Units Consumed</dt><dd class="col-6 text-end">{{ "%.2f"|format(bill.units_consumed) }} kWh</dd>
+        <dt class="col-6 text-muted">Total Bill</dt><dd class="col-6 text-end">{{ bill.total_amount|money }}</dd>
+        <dt class="col-6 text-muted">Already Paid</dt><dd class="col-6 text-end text-success">{{ bill.amount_paid|money }}</dd>
+        <dt class="col-6 text-muted">Late Fee</dt><dd class="col-6 text-end text-danger">{{ bill.late_fee|money }}</dd>
+        <dt class="col-6 fw-bold border-top pt-2">Balance Due</dt><dd class="col-6 text-end fw-bold fs-5 text-primary border-top pt-2">{{ balance|money }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

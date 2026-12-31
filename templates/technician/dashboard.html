@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Technician Dashboard{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Technician Dashboard</h1>
+    <p class="pg-page-subtitle">{{ current_user.full_name }} ({{ tech.employee_code }}) &bull; Primary Zone: <strong>{{ tech.service_area }}</strong></p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('technician.reading_create') }}" class="btn btn-primary btn-sm"><i class="bi bi-speedometer2 me-1"></i> Record Reading</a>
+    <a href="{{ url_for('technician.report_fault') }}" class="btn btn-outline-danger btn-sm"><i class="bi bi-exclamation-triangle me-1"></i> Report Faulty Meter</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Total Assigned</div><div class="pg-kpi-value">{{ counts.total or 0 }}</div><div class="pg-kpi-sub">All maintenance records</div></div><div class="pg-kpi-icon pg-icon-navy"><i class="bi bi-list-task"></i></div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Pending / Open</div><div class="pg-kpi-value">{{ counts.pending_tasks or 0 }}</div><div class="pg-kpi-sub">{{ counts.in_progress_tasks or 0 }} currently in progress</div></div><div class="pg-kpi-icon pg-icon-amber"><i class="bi bi-hourglass-split"></i></div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Completed</div><div class="pg-kpi-value">{{ counts.completed_tasks or 0 }}</div><div class="pg-kpi-sub">Finished field visits</div></div><div class="pg-kpi-icon pg-icon-green"><i class="bi bi-check2-circle"></i></div></div></div>
+  <div class="col-xl-3 col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Readings Logged</div><div class="pg-kpi-value">{{ readings_count }}</div><div class="pg-kpi-sub">Submitted for verification</div></div><div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-speedometer2"></i></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xl-8">
+    <div class="pg-card h-100">
+      <div class="pg-card-header">
+        <h6 class="pg-card-title">Active Maintenance Assignments</h6>
+        <a href="{{ url_for('technician.tasks', view='pending') }}" class="btn btn-light border btn-sm">View All Pending</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table pg-table mb-0">
+          <thead><tr><th>Code</th><th>Task</th><th>Consumer</th><th>Area</th><th>Scheduled</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for t in active_tasks %}
+            <tr>
+              <td class="fw-semibold">{{ t.request_code }}</td>
+              <td><div>{{ t.title }}</div><div class="small text-muted">{{ t.maintenance_type.replace('_',' ')|title }}</div></td>
+              <td>{{ t.consumer_name or 'N/A' }}</td>
+              <td>{{ t.service_area or '—' }}</td>
+              <td>{{ t.scheduled_date or '—' }}</td>
+              <td><span class="pg-badge badge-soft-{{ t.status|status_badge }}">{{ t.status }}</span></td>
+              <td class="text-end"><a href="{{ url_for('technician.task_detail', task_id=t.id) }}" class="btn btn-primary btn-sm">Open</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7"><div class="pg-empty-state py-4"><i class="bi bi-check2-all"></i>No open maintenance tasks!</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">My Task Status Breakdown</h6></div>
+      <div class="pg-card-body"><div class="pg-chart-box compact"><canvas id="techStatusChart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="pg-card-header"><h6 class="pg-card-title">Assigned Service Areas</h6></div>
+  <div class="table-responsive">
+    <table class="table pg-table mb-0 small">
+      <thead><tr><th>Service Area</th><th>Coverage Type</th><th>Assigned Date</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for a in areas %}
+        <tr>
+          <td class="fw-semibold">{{ a.service_area }}</td>
+          <td>{{ a.assignment_type.replace('_', ' ')|title }}</td>
+          <td>{{ a.assigned_date }}</td>
+          <td><span class="pg-badge badge-soft-{{ a.status|status_badge }}">{{ a.status|title }}</span></td>
+          <td class="text-muted">{{ a.notes or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-3">Primary service area: {{ tech.service_area }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const sc = {{ status_chart|tojson }};
+  PowerGridCharts.renderDoughnut("techStatusChart", sc.labels, sc.values, "No assigned tasks yet");
+</script>
+{% endblock %}

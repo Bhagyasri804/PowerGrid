@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Assigned Accounts{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Assigned Consumer Accounts</h1>
+    <p class="pg-page-subtitle">Consumers authorized under your billing officer portfolio.</p>
+  </div>
+  <form method="get" class="d-flex gap-2">
+    <input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search accounts...">
+    <button type="submit" class="btn btn-navy btn-sm">Search</button>
+  </form>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Code</th><th>Consumer</th><th>Category</th><th>Service Area</th><th>Connections</th><th class="text-end">Outstanding</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for a in accounts %}
+        <tr>
+          <td class="fw-semibold">{{ a.consumer_code }}</td>
+          <td><div>{{ a.full_name }}</div><div class="small text-muted">{{ a.email }} &bull; {{ a.phone or '—' }}</div></td>
+          <td>{{ a.connection_category|title }}</td>
+          <td>{{ a.service_area }}</td>
+          <td><span class="pg-badge badge-soft-primary">{{ a.conn_count }}</span></td>
+          <td class="text-end fw-semibold {% if a.outstanding > 0 %}text-danger{% else %}text-success{% endif %}">{{ a.outstanding|money }}</td>
+          <td><span class="pg-badge badge-soft-{{ a.status|status_badge }}">{{ a.status|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="pg-empty-state"><i class="bi bi-people"></i>No assigned consumer accounts found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Consumers{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Consumer Management</h1>
+    <p class="pg-page-subtitle">Add, search, filter, edit, and manage registered electricity consumer accounts.</p>
+  </div>
+  <a href="{{ url_for('admin.consumer_create') }}" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i> Add Consumer</a>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold mb-1">Search Consumers</label>
+        <input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Name, code, email, username, or area...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold mb-1">Connection Type</label>
+        <select class="form-select form-select-sm" name="category">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Status</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Statuses</option>
+          {% for st in ['active', 'inactive', 'suspended'] %}
+            <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1"><i class="bi bi-search me-1"></i>Filter</button>
+        <a href="{{ url_for('admin.consumers') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead>
+        <tr>
+          <th>Code</th><th>Consumer</th><th>Category</th><th>Service Area</th><th>Connections</th><th>Billing Officer</th><th>Status</th><th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in pagination.items %}
+        <tr>
+          <td><a href="{{ url_for('admin.consumer_detail', consumer_id=c.id) }}" class="fw-semibold">{{ c.consumer_code }}</a></td>
+          <td>
+            <div class="fw-semibold">{{ c.full_name }}</div>
+            <div class="text-muted small">{{ c.email }}</div>
+          </td>
+          <td>{{ c.connection_category|title }}</td>
+          <td>{{ c.service_area }}</td>
+          <td><span class="pg-badge badge-soft-primary">{{ c.connection_count }}</span></td>
+          <td>{{ c.billing_officer_name or 'Unassigned' }}</td>
+          <td><span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status|title }}</span></td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('admin.consumer_detail', consumer_id=c.id) }}" class="btn btn-light border" title="View"><i class="bi bi-eye"></i></a>
+              <a href="{{ url_for('admin.consumer_edit', consumer_id=c.id) }}" class="btn btn-light border" title="Edit"><i class="bi bi-pencil"></i></a>
+              <form method="post" action="{{ url_for('admin.consumer_delete', consumer_id=c.id) }}" class="d-inline"
+                    data-confirm="Delete consumer {{ c.full_name }} ({{ c.consumer_code }}) and all linked records permanently?"
+                    data-confirm-title="Delete Consumer" data-confirm-btn="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-light border text-danger" title="Delete"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-people"></i>No consumers match your criteria.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.consumers') }}</div>
+</div>
+{% endblock %}

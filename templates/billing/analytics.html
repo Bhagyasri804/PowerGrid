@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Collection Analytics{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Collection &amp; Revenue Analytics</h1>
+    <p class="pg-page-subtitle">Real-time collection trends strictly scoped to your assigned consumer accounts.</p>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-6"><div class="pg-card"><div class="pg-card-header"><h6 class="pg-card-title">Monthly Revenue Collected</h6></div><div class="pg-card-body"><div class="pg-chart-box"><canvas id="anRev"></canvas></div></div></div></div>
+  <div class="col-xl-6"><div class="pg-card"><div class="pg-card-header"><h6 class="pg-card-title">Monthly Billed vs Collected</h6></div><div class="pg-card-body"><div class="pg-chart-box"><canvas id="anCompare"></canvas></div></div></div></div>
+  <div class="col-xl-5"><div class="pg-card"><div class="pg-card-header"><h6 class="pg-card-title">Paid vs Unpaid Bills</h6></div><div class="pg-card-body"><div class="pg-chart-box"><canvas id="anStatus"></canvas></div></div></div></div>
+  <div class="col-xl-7"><div class="pg-card"><div class="pg-card-header"><h6 class="pg-card-title">Highest Consumption Accounts (kWh)</h6></div><div class="pg-card-body"><div class="pg-chart-box"><canvas id="anHighest"></canvas></div></div></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const ch = {{ charts|tojson }};
+  PowerGridCharts.renderBar("anRev", ch.monthly_revenue.labels, ch.monthly_revenue.values, "Revenue", false, "#172B4D");
+  PowerGridCharts.renderGroupedBar("anCompare", ch.billing_collections.labels, ch.billing_collections.billed, ch.billing_collections.collected, "Billed", "Collected");
+  PowerGridCharts.renderDoughnut("anStatus", ch.paid_vs_unpaid.labels, ch.paid_vs_unpaid.values, "No bills yet");
+  PowerGridCharts.renderBar("anHighest", ch.highest_consumption.labels, ch.highest_consumption.values, "kWh", true, "#315FCA");
+</script>
+{% endblock %}

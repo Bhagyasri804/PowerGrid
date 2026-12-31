@@ -1,0 +1,29 @@
+{% macro render_pagination(pagination, endpoint) %}
+{% if pagination.pages > 1 %}
+<nav aria-label="Pagination" class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3">
+  <div class="text-muted small">
+    Showing page <strong>{{ pagination.page }}</strong> of <strong>{{ pagination.pages }}</strong>
+    ({{ pagination.total }} total records)
+  </div>
+  <ul class="pagination pagination-sm mb-0">
+    {% set args = request.args.to_dict() %}
+    {% set prev_args = args.copy() %}{% set _ = prev_args.update({'page': pagination.page - 1}) %}
+    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for(endpoint, **prev_args) }}">Previous</a>
+    </li>
+    {% for p in range(1, pagination.pages + 1) %}
+      {% if p == 1 or p == pagination.pages or (p >= pagination.page - 2 and p <= pagination.page + 2) %}
+        {% set p_args = args.copy() %}{% set _ = p_args.update({'page': p}) %}
+        <li class="page-item {% if p == pagination.page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for(endpoint, **p_args) }}">{{ p }}</a>
+        </li>
+      {% endif %}
+    {% endfor %}
+    {% set next_args = args.copy() %}{% set _ = next_args.update({'page': pagination.page + 1}) %}
+    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for(endpoint, **next_args) }}">Next</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% endmacro %}

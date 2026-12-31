@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Technicians{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Technician Management</h1>
+    <p class="pg-page-subtitle">Register field engineers, manage status, and assign service zones.</p>
+  </div>
+  <a href="{{ url_for('admin.technician_create') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Register Technician</a>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search name, code, specialization, or email...">
+      </div>
+      <div class="col-md-3">
+        <select class="form-select form-select-sm" name="area">
+          <option value="">All Service Areas</option>
+          {% for a in areas %}<option value="{{ a }}" {% if area == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.technicians') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Emp Code</th><th>Name</th><th>Specialization</th><th>Service Area</th><th>Open Tasks</th><th>Completed</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for t in pagination.items %}
+        <tr>
+          <td><a href="{{ url_for('admin.technician_detail', technician_id=t.id) }}" class="fw-semibold">{{ t.employee_code }}</a></td>
+          <td><div class="fw-semibold">{{ t.full_name }}</div><div class="text-muted small">{{ t.email }}</div></td>
+          <td>{{ t.specialization }}</td>
+          <td>{{ t.service_area }}</td>
+          <td><span class="pg-badge badge-soft-warning">{{ t.open_tasks }}</span></td>
+          <td><span class="pg-badge badge-soft-success">{{ t.completed_tasks }}</span></td>
+          <td><span class="pg-badge badge-soft-{{ t.status|status_badge }}">{{ t.status|title }}</span></td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('admin.technician_detail', technician_id=t.id) }}" class="btn btn-light border" title="View"><i class="bi bi-eye"></i></a>
+              <a href="{{ url_for('admin.technician_edit', technician_id=t.id) }}" class="btn btn-light border" title="Edit"><i class="bi bi-pencil"></i></a>
+              <form method="post" action="{{ url_for('admin.technician_toggle_status', technician_id=t.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-light border" title="{{ 'Deactivate' if t.status == 'active' else 'Activate' }}">
+                  <i class="bi {{ 'bi-toggle-on text-success' if t.status == 'active' else 'bi-toggle-off text-secondary' }}"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-tools"></i>No technicians found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.technicians') }}</div>
+</div>
+{% endblock %}

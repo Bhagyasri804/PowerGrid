@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Tariffs & Slabs{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Electricity Tariffs &amp; Slabs</h1>
+    <p class="pg-page-subtitle">Configure progressive consumption slabs, fixed charges, taxes, and late payment penalties used directly by billing calculations.</p>
+  </div>
+  <a href="{{ url_for('admin.tariff_form') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Create Tariff Plan</a>
+</div>
+
+<div class="row g-3">
+  {% for t in tariffs %}
+  <div class="col-xl-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header">
+        <div>
+          <h6 class="pg-card-title">{{ t.name }}</h6>
+          <div class="small text-muted">{{ t.connection_type|title }} &bull; Effective {{ t.effective_from }}</div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="pg-badge badge-soft-{{ 'success' if t.is_active else 'secondary' }}">{{ 'Active' if t.is_active else 'Inactive' }}</span>
+          <a href="{{ url_for('admin.tariff_form', tariff_id=t.id) }}" class="btn btn-light border btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+        </div>
+      </div>
+      <div class="pg-card-body">
+        <p class="small text-muted mb-3">{{ t.description or 'Configurable tariff slab structure.' }}</p>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-bordered mb-0 small">
+            <thead class="table-light"><tr><th>Slab Range (kWh)</th><th class="text-end">Rate ({{ currency }}/kWh)</th></tr></thead>
+            <tbody>
+              {% for s in t.slabs %}
+              <tr>
+                <td>{{ s.min_units }} {% if s.max_units is none %}+{% else %}– {{ s.max_units }}{% endif %}</td>
+                <td class="text-end fw-semibold">{{ s.rate|money }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="row g-2 small">
+          <div class="col-6"><strong>Fixed Charge:</strong> {{ t.fixed_charge|money }}</div>
+          <div class="col-6"><strong>{{ t.additional_charge_label }}:</strong> {{ t.additional_charge_amount|money }}</div>
+          <div class="col-6"><strong>Tax:</strong> {{ t.tax_percent }}%</div>
+          <div class="col-6"><strong>Late Fee:</strong> {{ t.late_fee_percent }}% + {{ t.late_fee_fixed|money }} (after {{ t.grace_days }}d grace)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="pg-card pg-empty-state"><i class="bi bi-sliders"></i>No tariff plans configured yet.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

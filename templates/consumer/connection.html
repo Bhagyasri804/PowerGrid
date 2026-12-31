@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Connection & Meter{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Electricity Connection &amp; Meter Details</h1>
+    <p class="pg-page-subtitle">View your supply connection specifications, assigned tariff slabs, and smart meter information.</p>
+  </div>
+</div>
+
+{% for c in connections %}
+<div class="pg-card mb-4">
+  <div class="pg-card-header">
+    <div>
+      <h6 class="pg-card-title">{{ c.connection_number }} — {{ c.connection_type|title }} Supply</h6>
+      <div class="small text-muted">{{ c.service_address }} ({{ c.service_area }})</div>
+    </div>
+    <span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status|title }}</span>
+  </div>
+  <div class="pg-card-body">
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <h6 class="fw-bold small text-uppercase text-muted mb-2">Connection &amp; Meter</h6>
+        <dl class="row small mb-0">
+          <dt class="col-5 text-muted">Sanctioned Load</dt><dd class="col-7">{{ c.sanctioned_load_kw }} kW</dd>
+          <dt class="col-5 text-muted">Supply Voltage</dt><dd class="col-7">{{ c.supply_voltage }}</dd>
+          <dt class="col-5 text-muted">Installed Date</dt><dd class="col-7">{{ c.installed_date }}</dd>
+          <dt class="col-5 text-muted">Meter Number</dt><dd class="col-7 fw-semibold">{{ c.meter_number or 'Not assigned' }}</dd>
+          <dt class="col-5 text-muted">Meter Type</dt><dd class="col-7">{{ (c.meter_type or '—')|title }}</dd>
+          <dt class="col-5 text-muted">Manufacturer</dt><dd class="col-7">{{ c.manufacturer or '—' }}</dd>
+          <dt class="col-5 text-muted">Current Reading</dt><dd class="col-7 fw-bold text-primary">{{ "%.2f"|format(c.current_reading or 0) }} kWh</dd>
+          <dt class="col-5 text-muted">Meter Status</dt><dd class="col-7">{% if c.meter_status %}<span class="pg-badge badge-soft-{{ c.meter_status|status_badge }}">{{ c.meter_status|title }}</span>{% else %}—{% endif %}</dd>
+        </dl>
+      </div>
+      <div class="col-lg-6">
+        <h6 class="fw-bold small text-uppercase text-muted mb-2">Assigned Tariff: {{ c.tariff_name }}</h6>
+        <table class="table table-sm table-bordered small mb-2">
+          <thead class="table-light"><tr><th>Slab (kWh)</th><th class="text-end">Rate</th></tr></thead>
+          <tbody>
+            {% for s in c.slabs %}
+            <tr><td>{{ s.min_units }} {% if s.max_units is none %}+{% else %}– {{ s.max_units }}{% endif %}</td><td class="text-end fw-semibold">{{ s.rate|money }}/kWh</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="small text-muted">
+          Fixed Charge: <strong>{{ c.fixed_charge|money }}</strong> &bull;
+          {{ c.additional_charge_label }}: <strong>{{ c.additional_charge_amount|money }}</strong> &bull;
+          Tax: <strong>{{ c.tax_percent }}%</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="pg-card pg-empty-state"><i class="bi bi-plug"></i>No electricity connection linked to your account yet.</div>
+{% endfor %}
+{% endblock %}

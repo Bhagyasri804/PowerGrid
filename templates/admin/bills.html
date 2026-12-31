@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}All Bills{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Generated Bills</h1>
+    <p class="pg-page-subtitle">Monitor electricity bills, outstanding balances, and overdue accounts across the grid.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Total Billed</div><div class="pg-kpi-value fs-4">{{ summary.total_billed|money }}</div></div><div class="pg-kpi-icon pg-icon-navy"><i class="bi bi-receipt"></i></div></div></div>
+  <div class="col-md-3"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Total Collected</div><div class="pg-kpi-value fs-4">{{ summary.total_collected|money }}</div></div><div class="pg-kpi-icon pg-icon-green"><i class="bi bi-check2-circle"></i></div></div></div>
+  <div class="col-md-3"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Paid Bills</div><div class="pg-kpi-value fs-4">{{ summary.paid_count or 0 }}</div></div><div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-shield-check"></i></div></div></div>
+  <div class="col-md-3"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Overdue Bills</div><div class="pg-kpi-value fs-4">{{ summary.overdue_count or 0 }}</div></div><div class="pg-kpi-icon pg-icon-red"><i class="bi bi-alarm"></i></div></div></div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Bill no, consumer, code, or connection..."></div>
+      <div class="col-md-3">
+        <select class="form-select form-select-sm" name="period">
+          <option value="">All Periods</option>
+          {% for p in periods %}<option value="{{ p }}" {% if period == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in ['pending','paid','overdue','partial','cancelled'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.bills') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Bill No</th><th>Consumer</th><th>Period</th><th class="text-end">Units</th><th class="text-end">Total</th><th class="text-end">Paid</th><th>Due Date</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for b in pagination.items %}
+        <tr>
+          <td><a href="{{ url_for('admin.bill_detail', bill_id=b.id) }}" class="fw-semibold">{{ b.bill_number }}</a></td>
+          <td><div>{{ b.consumer_name }}</div><div class="small text-muted">{{ b.connection_number }}</div></td>
+          <td>{{ b.billing_period }}</td>
+          <td class="text-end">{{ "%.2f"|format(b.units_consumed) }}</td>
+          <td class="text-end fw-semibold">{{ b.total_amount|money }}</td>
+          <td class="text-end">{{ b.amount_paid|money }}</td>
+          <td>{{ b.due_date }}</td>
+          <td><span class="pg-badge badge-soft-{{ b.status|status_badge }}">{{ b.status|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-receipt"></i>No bills found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.bills') }}</div>
+</div>
+{% endblock %}

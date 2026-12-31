@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Record Offline Payment{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Record Offline Payment</h1>
+    <p class="pg-page-subtitle">Log cash, cheque, or bank transfer payments for assigned consumer bills.</p>
+  </div>
+  <a href="{{ url_for('billing.payments') }}" class="btn btn-light border btn-sm">Back to Payments</a>
+</div>
+
+<div class="row">
+  <div class="col-lg-7">
+    <div class="pg-card">
+      <div class="pg-card-body">
+        {% if bills %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Unpaid / Overdue Bill *</label>
+            <select class="form-select" name="bill_id" id="billSelect" required>
+              <option value="">-- Select Bill --</option>
+              {% for b in bills %}
+                {% set bal = b.total_amount - b.amount_paid %}
+                <option value="{{ b.id }}" data-balance="{{ "%.2f"|format(bal) }}" {% if preselect_bill_id == b.id %}selected{% endif %}>
+                  {{ b.bill_number }} | {{ b.consumer_name }} ({{ b.billing_period }}) — Balance: {{ bal|money }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Amount ({{ currency }}) *</label>
+              <input type="number" step="0.01" min="0.01" class="form-control" name="amount" id="payAmount" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Payment Method</label>
+              <select class="form-select" name="payment_method">
+                <option value="cash">Cash</option>
+                <option value="cheque">Cheque</option>
+                <option value="bank_transfer">Bank Transfer</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Verification Status</label>
+              <select class="form-select" name="status">
+                <option value="Paid">Verified (Paid)</option>
+                <option value="Pending">Pending Clearance</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Reference / Counter Notes</label>
+            <textarea class="form-control" name="notes" rows="2" placeholder="Cheque number, teller receipt, etc."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Record Payment</button>
+        </form>
+        {% else %}
+        <div class="pg-empty-state py-4"><i class="bi bi-check2-circle"></i>No unpaid bills remain in your portfolio.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const bSel = document.getElementById("billSelect");
+  const amtIn = document.getElementById("payAmount");
+  if (bSel && amtIn) {
+    function syncBal() {
+      const opt = bSel.options[bSel.selectedIndex];
+      if (opt && opt.dataset.balance) amtIn.value = opt.dataset.balance;
+    }
+    bSel.addEventListener("change", syncBal);
+    if (!amtIn.value) syncBal();
+  }
+</script>
+{% endblock %}

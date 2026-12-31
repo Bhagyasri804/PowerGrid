@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_pagination %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Payment Summaries</h1>
+    <p class="pg-page-subtitle">Monitor verified collections, pending offline receipts, and failed attempts.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Verified Collections</div><div class="pg-kpi-value fs-4">{{ summary.paid_total|money }}</div><div class="pg-kpi-sub">{{ summary.paid_count or 0 }} Paid records</div></div><div class="pg-kpi-icon pg-icon-green"><i class="bi bi-check-circle-fill"></i></div></div></div>
+  <div class="col-md-4"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Pending Verification</div><div class="pg-kpi-value fs-4">{{ summary.pending_total|money }}</div><div class="pg-kpi-sub">{{ summary.pending_count or 0 }} Pending records</div></div><div class="pg-kpi-icon pg-icon-amber"><i class="bi bi-hourglass-split"></i></div></div></div>
+  <div class="col-md-4"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Failed Attempts</div><div class="pg-kpi-value fs-4">{{ summary.failed_count or 0 }}</div><div class="pg-kpi-sub">Unsuccessful transactions</div></div><div class="pg-kpi-icon pg-icon-red"><i class="bi bi-x-circle-fill"></i></div></div></div>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Receipt no, transaction ref, bill no, or consumer..."></div>
+      <div class="col-md-4">
+        <select class="form-select form-select-sm" name="status">
+          <option value="">All Status</option>
+          {% for st in ['Paid','Pending','Failed'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.payments') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="pg-card">
+  <div class="table-responsive">
+    <table class="table pg-table mb-0">
+      <thead><tr><th>Receipt</th><th>Bill No</th><th>Consumer</th><th>Method</th><th>Date</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for p in pagination.items %}
+        <tr>
+          <td class="fw-semibold">{{ p.receipt_number }}<div class="small text-muted">{{ p.transaction_ref }}</div></td>
+          <td><a href="{{ url_for('admin.bill_detail', bill_id=p.bill_id) }}">{{ p.bill_number }}</a></td>
+          <td>{{ p.consumer_name }}</td>
+          <td>{{ p.payment_method.replace('_', ' ')|title }} {% if p.is_offline %}<span class="badge bg-light text-dark border">Offline</span>{% endif %}</td>
+          <td>{{ p.payment_date[:16] }}</td>
+          <td class="text-end fw-semibold">{{ p.amount|money }}</td>
+          <td><span class="pg-badge badge-soft-{{ p.status|status_badge }}">{{ p.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="pg-empty-state"><i class="bi bi-credit-card"></i>No payment records found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.payments') }}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Meter' if meter else 'Register Meter' }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ 'Edit Meter: ' + meter.meter_number if meter else 'Register New Meter' }}</h1>
+    <p class="pg-page-subtitle">Assign metering hardware and manage calibration or fault status.</p>
+  </div>
+  <a href="{{ url_for('admin.meters') }}" class="btn btn-light border btn-sm">Back</a>
+</div>
+
+<div class="pg-card">
+  <div class="pg-card-body">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        {% if not meter %}
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Unmetered Connection *</label>
+          <select class="form-select" name="connection_id" required>
+            <option value="">Select Connection</option>
+            {% for c in connections %}<option value="{{ c.id }}">{{ c.connection_number }} — {{ c.consumer_name }} ({{ c.consumer_code }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Meter Number *</label>
+          <input type="text" class="form-control" name="meter_number" placeholder="e.g. MTR-91005" required>
+        </div>
+        {% endif %}
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Meter Type</label>
+          <select class="form-select" name="meter_type">
+            {% for mt in ['smart','digital','analog'] %}<option value="{{ mt }}" {% if form_data.get('meter_type', 'smart') == mt %}selected{% endif %}>{{ mt|title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Manufacturer</label>
+          <input type="text" class="form-control" name="manufacturer" value="{{ form_data.get('manufacturer', 'PowerGrid SmartSys') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Status</label>
+          <select class="form-select" name="status">
+            {% for st in ['active','faulty','damaged','replaced','inactive'] %}<option value="{{ st }}" {% if form_data.get('status', 'active') == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+          </select>
+        </div>
+        {% if not meter %}
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Installation Date</label>
+          <input type="date" class="form-control" name="installation_date">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Initial Reading</label>
+          <input type="number" step="0.01" min="0" class="form-control" name="initial_reading" value="0">
+        </div>
+        {% else %}
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Last Calibration Date</label>
+          <input type="date" class="form-control" name="last_calibration_date" value="{{ form_data.get('last_calibration_date') or '' }}">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Fault / Maintenance Notes</label>
+          <input type="text" class="form-control" name="fault_notes" value="{{ form_data.get('fault_notes', '') }}">
+        </div>
+        {% endif %}
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">{{ 'Update Meter' if meter else 'Register Meter' }}</button>
+        <a href="{{ url_for('admin.meters') }}" class="btn btn-light border">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Schedule Maintenance{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Schedule Maintenance Request</h1>
+    <p class="pg-page-subtitle">Dispatch a technician for inspection, repair, meter replacement, or reading visit.</p>
+  </div>
+  <a href="{{ url_for('admin.maintenance') }}" class="btn btn-light border btn-sm">Back</a>
+</div>
+
+<div class="pg-card">
+  <div class="pg-card-body">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Title *</label>
+          <input type="text" class="form-control" name="title" placeholder="e.g. Inspect Smart Meter Seal" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Maintenance Type</label>
+          <select class="form-select" name="maintenance_type">
+            <option value="routine_inspection">Routine Inspection</option>
+            <option value="meter_replacement">Meter Replacement</option>
+            <option value="meter_repair">Meter Repair</option>
+            <option value="line_fault">Line Fault</option>
+            <option value="reading_visit">Reading Visit</option>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small fw-semibold">Assign Technician</label>
+          <select class="form-select" name="technician_id">
+            <option value="">-- Leave Pending --</option>
+            {% for t in technicians %}<option value="{{ t.id }}">{{ t.full_name }} ({{ t.service_area }} — {{ t.employee_code }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small fw-semibold">Consumer Connection</label>
+          <select class="form-select" name="connection_id">
+            <option value="">-- Optional --</option>
+            {% for c in connections %}<option value="{{ c.id }}">{{ c.consumer_name }} ({{ c.connection_number }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Priority</label>
+          <select class="form-select" name="priority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Scheduled Date</label>
+          <input type="date" class="form-control" name="scheduled_date">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Instructions / Description</label>
+          <textarea class="form-control" name="description" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-calendar-check me-1"></i> Create Request</button>
+        <a href="{{ url_for('admin.maintenance') }}" class="btn btn-light border">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

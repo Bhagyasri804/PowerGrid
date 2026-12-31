@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Submit Complaint{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">Submit Electricity Complaint</h1>
+    <p class="pg-page-subtitle">Report billing questions, meter faults, outages, or voltage fluctuations.</p>
+  </div>
+  <a href="{{ url_for('consumer.complaints') }}" class="btn btn-light border btn-sm">Back</a>
+</div>
+
+<div class="row">
+  <div class="col-lg-8">
+    <div class="pg-card">
+      <div class="pg-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Connection</label>
+              <select class="form-select" name="connection_id">
+                {% for c in connections %}<option value="{{ c.id }}">{{ c.connection_number }} — {{ c.service_address }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Category</label>
+              <select class="form-select" name="category">
+                <option value="billing">Billing</option>
+                <option value="meter_fault">Meter Fault</option>
+                <option value="power_outage">Power Outage</option>
+                <option value="voltage_issue">Voltage Issue</option>
+                <option value="connection">Connection</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Priority</label>
+              <select class="form-select" name="priority">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Subject *</label>
+              <input type="text" class="form-control" name="subject" placeholder="Short summary of the issue" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Detailed Description *</label>
+              <textarea class="form-control" name="description" rows="4" placeholder="Describe when the issue started and any relevant details..." required></textarea>
+            </div>
+          </div>
+          <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i> Submit Complaint</button>
+            <a href="{{ url_for('consumer.complaints') }}" class="btn btn-light border">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

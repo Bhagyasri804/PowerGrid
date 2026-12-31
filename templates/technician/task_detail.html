@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Task {{ task.request_code }}{% endblock %}
+{% block content %}
+<div class="pg-page-header">
+  <div>
+    <h1 class="pg-page-title">{{ task.request_code }} — {{ task.title }}</h1>
+    <p class="pg-page-subtitle">{{ task.maintenance_type.replace('_', ' ')|title }} &bull; Scheduled: {{ task.scheduled_date or 'TBD' }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if task.connection_id %}
+      <a href="{{ url_for('technician.reading_create', connection_id=task.connection_id) }}" class="btn btn-outline-navy btn-sm"><i class="bi bi-speedometer2 me-1"></i> Record Meter Reading</a>
+    {% endif %}
+    <a href="{{ url_for('technician.tasks') }}" class="btn btn-light border btn-sm">Back to Tasks</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Task &amp; Consumer Information</h6><span class="pg-badge badge-soft-{{ task.status|status_badge }}">{{ task.status }}</span></div>
+      <div class="pg-card-body small">
+        <p class="p-3 bg-light rounded border">{{ task.description or 'No additional instructions provided.' }}</p>
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted">Priority</dt><dd class="col-7"><span class="pg-badge badge-soft-{{ task.priority|status_badge }}">{{ task.priority|title }}</span></dd>
+          <dt class="col-5 text-muted">Consumer</dt><dd class="col-7 fw-semibold">{{ task.consumer_name or 'N/A' }} {% if task.consumer_code %}({{ task.consumer_code }}){% endif %}</dd>
+          <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ task.consumer_phone or 'N/A' }}</dd>
+          <dt class="col-5 text-muted">Service Address</dt><dd class="col-7">{{ task.service_address or 'N/A' }}</dd>
+          <dt class="col-5 text-muted">Connection</dt><dd class="col-7">{{ task.connection_number or 'N/A' }}</dd>
+          <dt class="col-5 text-muted">Meter</dt><dd class="col-7">{{ task.meter_number or 'N/A' }} {% if task.meter_status %}<span class="pg-badge badge-soft-{{ task.meter_status|status_badge }}">{{ task.meter_status|title }}</span>{% endif %}</dd>
+          <dt class="col-5 text-muted">Last Meter Reading</dt><dd class="col-7">{{ "%.2f"|format(task.current_reading or 0) }}</dd>
+          {% if task.complaint_code %}
+          <dt class="col-5 text-muted">Linked Complaint</dt><dd class="col-7">{{ task.complaint_code }} — {{ task.complaint_subject }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="pg-card h-100">
+      <div class="pg-card-header"><h6 class="pg-card-title">Update Status, Visit Notes &amp; Inspection</h6></div>
+      <div class="pg-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Maintenance Status</label>
+              <select class="form-select" name="status" required>
+                {% for st in statuses %}<option value="{{ st }}" {% if task.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Meter Condition</label>
+              <select class="form-select" name="meter_condition">
+                {% for cond in ['good','faulty','damaged','replaced'] %}<option value="{{ cond }}" {% if task.meter_condition == cond %}selected{% endif %}>{{ cond|title }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Visit Notes</label>
+              <textarea class="form-control" name="visit_notes" rows="3" placeholder="Document visit findings, actions taken, or reason for rejection...">{{ task.visit_notes or '' }}</textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Technical Inspection Details</label>
+              <textarea class="form-control" name="inspection_details" rows="3" placeholder="Voltage checks, seal status, wiring condition, calibration observations...">{{ task.inspection_details or '' }}</textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 mt-3"><i class="bi bi-check2-circle me-1"></i> Save Maintenance Update</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
