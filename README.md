@@ -184,3 +184,21 @@ python -m unittest discover -s tests -v
 ```powershell
 python -m compileall -q app.py config.py database.py models routes services tests
 ```
+
+## Operations Insights
+
+Open **Operations Insights** in the sidebar after signing in. The workspace
+contains 29 read-only dashboards for grid assets, billing intelligence, meter
+intelligence, service operations and field operations. Reports expose only
+roles and records permitted by the current authenticated account.
+
+Each report includes literal text search, pagination, an empty state and
+CSV export with spreadsheet-formula protection. CSV exports are limited to
+10,000 matching rows; narrow the search before exporting larger datasets.
+The dashboards use the existing database and do not change billing or meter
+records. Refer to `docs/insights/` for the individual report descriptions.
+
+Run the new test suite with:
+```powershell
+python -m unittest discover -s tests -p "test_insights*.py" -v
+```
