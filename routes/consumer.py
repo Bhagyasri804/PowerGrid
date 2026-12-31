@@ -41,6 +41,54 @@ def _require_consumer():
     return consumer
 
 
+def _calculate_usage_comparison(labels: list, values: list) -> dict:
+    """Compare the latest month's electricity consumption against the previous month."""
+    current_units = float(values[-1]) if values else 0.0
+    current_period = labels[-1] if labels else None
+    previous_units = float(values[-2]) if len(values) >= 2 else None
+    previous_period = labels[-2] if len(labels) >= 2 else None
+
+    if previous_units is None:
+        return {
+            "current_units": current_units,
+            "current_period": current_period,
+            "previous_units": None,
+            "previous_period": None,
+            "percent_change": None,
+            "direction": "none",
+            "status_note": "No previous month data",
+        }
+
+    if previous_units == 0:
+        return {
+            "current_units": current_units,
+            "current_period": current_period,
+            "previous_units": 0.0,
+            "previous_period": previous_period,
+            "percent_change": None,
+            "direction": "none",
+            "status_note": "Previous month usage was 0 kWh",
+        }
+
+    pct = round(((current_units - previous_units) / previous_units) * 100, 1)
+    if pct > 0:
+        direction = "up"
+    elif pct < 0:
+        direction = "down"
+    else:
+        direction = "flat"
+
+    return {
+        "current_units": current_units,
+        "current_period": current_period,
+        "previous_units": previous_units,
+        "previous_period": previous_period,
+        "percent_change": pct,
+        "direction": direction,
+        "status_note": None,
+    }
+
+
 @consumer_bp.route("/")
 @consumer_bp.route("/dashboard")
 @roles_required("consumer")
@@ -90,6 +138,9 @@ def dashboard():
     notifications = get_user_notifications(user["id"], limit=5)
     consumption_chart = chart_monthly_consumption(consumer_id=consumer["id"])
     latest_units = consumption_chart["values"][-1] if consumption_chart["values"] else 0.0
+    usage_comparison = _calculate_usage_comparison(
+        consumption_chart["labels"], consumption_chart["values"]
+    )
 
     return render_template(
         "consumer/dashboard.html",
@@ -102,6 +153,7 @@ def dashboard():
         notifications=notifications,
         consumption_chart=consumption_chart,
         latest_units=latest_units,
+        usage_comparison=usage_comparison,
     )
 
 
