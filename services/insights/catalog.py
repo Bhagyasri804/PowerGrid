@@ -26,7 +26,10 @@ from services.insights.due_calendar import REPORT as DUE_CALENDAR
 
 from services.insights.payment_register import REPORT as PAYMENT_REGISTER
 
+from services.insights.payment_verification import REPORT as PAYMENT_VERIFICATION
+
 REPORTS = {
+    PAYMENT_VERIFICATION.slug: PAYMENT_VERIFICATION,
     PAYMENT_REGISTER.slug: PAYMENT_REGISTER,
     DUE_CALENDAR.slug: DUE_CALENDAR,
     MONTHLY_COSTS.slug: MONTHLY_COSTS,
