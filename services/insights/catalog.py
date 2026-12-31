@@ -28,7 +28,10 @@ from services.insights.payment_register import REPORT as PAYMENT_REGISTER
 
 from services.insights.payment_verification import REPORT as PAYMENT_VERIFICATION
 
+from services.insights.payment_reconciliation import REPORT as PAYMENT_RECONCILIATION
+
 REPORTS = {
+    PAYMENT_RECONCILIATION.slug: PAYMENT_RECONCILIATION,
     PAYMENT_VERIFICATION.slug: PAYMENT_VERIFICATION,
     PAYMENT_REGISTER.slug: PAYMENT_REGISTER,
     DUE_CALENDAR.slug: DUE_CALENDAR,
