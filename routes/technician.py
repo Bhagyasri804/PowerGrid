@@ -250,14 +250,26 @@ def task_detail(task_id: int):
         abort(403, description="You are only authorized to view and update your own assigned tasks.")
 
     if request.method == "POST":
+        return_to = request.form.get("return_to", "").strip()
+        redirect_url = (
+            url_for(
+                "technician.tasks",
+                q=request.form.get("q", "").strip() or None,
+                status=request.form.get("filter_status", "").strip() or None,
+                sort=request.form.get("sort", "").strip() or None,
+                view=request.form.get("view", "").strip() or None,
+            )
+            if return_to == "tasks"
+            else url_for("technician.task_detail", task_id=task_id)
+        )
         new_status = request.form.get("status", task["status"]).strip()
-        visit_notes = request.form.get("visit_notes", "").strip()
-        inspection_details = request.form.get("inspection_details", "").strip()
-        meter_condition = request.form.get("meter_condition", task["meter_condition"]).strip()
+        visit_notes = request.form.get("visit_notes", task["visit_notes"] or "").strip()
+        inspection_details = request.form.get("inspection_details", task["inspection_details"] or "").strip()
+        meter_condition = request.form.get("meter_condition", task["meter_condition"] or "good").strip()
 
         if new_status not in MAINT_STATUSES:
             flash("Invalid maintenance status.", "danger")
-            return redirect(url_for("technician.task_detail", task_id=task_id))
+            return redirect(redirect_url)
         if meter_condition not in ("good", "faulty", "damaged", "replaced"):
             meter_condition = "good"
 
@@ -273,8 +285,8 @@ def task_detail(task_id: int):
             (new_status, visit_notes, inspection_details, meter_condition, completed_date, task_id, tech["id"]),
         )
 
-        # Reflect meter condition on meter record if faulty/damaged/replaced
-        if task["meter_id"] and meter_condition in ("faulty", "damaged", "replaced"):
+        # Reflect meter condition on meter record if explicitly submitted as faulty/damaged/replaced
+        if "meter_condition" in request.form and task["meter_id"] and meter_condition in ("faulty", "damaged", "replaced"):
             new_meter_status = "active" if meter_condition == "replaced" else meter_condition
             db.execute(
                 "UPDATE meters SET status = ?, fault_notes = ?, updated_at = datetime('now') WHERE id = ?",
@@ -295,10 +307,13 @@ def task_detail(task_id: int):
             db.execute(
                 f"""
                 UPDATE complaints
-                SET status = ?, resolution_notes = ?, resolved_at = {resolved_sql}, updated_at = datetime('now')
+                SET status = ?,
+                    resolution_notes = CASE WHEN ? != '' THEN ? ELSE resolution_notes END,
+                    resolved_at = {resolved_sql},
+                    updated_at = datetime('now')
                 WHERE id = ?
                 """,
-                (comp_status, visit_notes or inspection_details, task["complaint_id"]),
+                (comp_status, visit_notes or inspection_details, visit_notes or inspection_details, task["complaint_id"]),
             )
         db.commit()
 
@@ -317,7 +332,7 @@ def task_detail(task_id: int):
             "/admin/maintenance",
         )
         flash(f"Task {task['request_code']} updated to {new_status}.", "success")
-        return redirect(url_for("technician.task_detail", task_id=task_id))
+        return redirect(redirect_url)
 
     return render_template("technician/task_detail.html", task=task, statuses=MAINT_STATUSES)
 
