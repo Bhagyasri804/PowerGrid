@@ -52,6 +52,26 @@
 </div>
 
 <div class="pg-card">
+  <div class="pg-card-header">
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      <h6 class="pg-card-title mb-0">Registered Consumers</h6>
+      <span class="pg-badge badge-soft-secondary" id="totalConsumerCount">
+        Total: {{ total_consumers }}
+      </span>
+      <span class="pg-badge badge-soft-primary" id="matchingConsumerCount">
+        {% if has_filters %}Matching: {{ pagination.total }}{% else %}Showing all {{ pagination.total }}{% endif %}
+      </span>
+    </div>
+    {% if pagination.total > 0 %}
+      {% set start_idx = (pagination.page - 1) * pagination.per_page + 1 %}
+      {% set end_idx = start_idx + pagination.items|length - 1 %}
+      <div class="text-muted small">
+        Showing <strong>{{ start_idx }}–{{ end_idx }}</strong> of <strong>{{ pagination.total }}</strong>
+      </div>
+    {% else %}
+      <div class="text-muted small">No matching consumers</div>
+    {% endif %}
+  </div>
   <div class="table-responsive">
     <table class="table pg-table mb-0">
       <thead>

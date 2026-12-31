@@ -214,6 +214,71 @@ class TestAdminCRUD(PowerGridTestCase):
         self.assertIn("Clear Search &amp; Filters", html_empty)
         self.assertIn("sort=name_asc", html_empty)
 
+    def test_consumer_record_counts_with_filters_and_pagination(self):
+        self.login("admin", "Admin@123")
+
+        with self.app.app_context():
+            from database import query_one
+            total_db = query_one("SELECT COUNT(*) AS cnt FROM consumers")["cnt"]
+            res_count = query_one(
+                "SELECT COUNT(*) AS cnt FROM consumers WHERE connection_category = 'residential'"
+            )["cnt"]
+            res_active_count = query_one(
+                "SELECT COUNT(*) AS cnt FROM consumers WHERE connection_category = 'residential' AND status = 'active'"
+            )["cnt"]
+            con_count = query_one(
+                "SELECT COUNT(*) AS cnt FROM consumers WHERE LOWER(consumer_code) LIKE '%con-%'"
+            )["cnt"]
+
+        self.assertGreater(total_db, 10)
+        self.assertLess(res_count, total_db)
+
+        # Unfiltered page 1 and page 2 keep identical total count
+        resp_p1 = self.client.get("/admin/consumers")
+        self.assertEqual(resp_p1.status_code, 200)
+        html_p1 = resp_p1.get_data(as_text=True)
+        self.assertIn(f"Total: {total_db}", html_p1)
+        self.assertIn(f"Showing all {total_db}", html_p1)
+        self.assertIn(f"Showing <strong>1–10</strong> of <strong>{total_db}</strong>", html_p1)
+
+        resp_p2 = self.client.get("/admin/consumers?page=2&sort=name_asc")
+        self.assertEqual(resp_p2.status_code, 200)
+        html_p2 = resp_p2.get_data(as_text=True)
+        self.assertIn(f"Total: {total_db}", html_p2)
+        self.assertIn(f"Showing all {total_db}", html_p2)
+        self.assertIn(f"Showing <strong>11–{total_db}</strong> of <strong>{total_db}</strong>", html_p2)
+        self.assertIn('aria-sort="ascending"', html_p2)
+
+        # Category filter updates matching count while preserving total count
+        resp_cat = self.client.get("/admin/consumers?category=residential&sort=name_desc")
+        self.assertEqual(resp_cat.status_code, 200)
+        html_cat = resp_cat.get_data(as_text=True)
+        self.assertIn(f"Total: {total_db}", html_cat)
+        self.assertIn(f"Matching: {res_count}", html_cat)
+        self.assertIn('aria-sort="descending"', html_cat)
+
+        # Category + status filter
+        resp_cat_status = self.client.get("/admin/consumers?category=residential&status=active")
+        self.assertEqual(resp_cat_status.status_code, 200)
+        html_cat_status = resp_cat_status.get_data(as_text=True)
+        self.assertIn(f"Total: {total_db}", html_cat_status)
+        self.assertIn(f"Matching: {res_active_count}", html_cat_status)
+
+        # Search + page 2 preserves total matching count unaffected by pagination
+        resp_search_p2 = self.client.get("/admin/consumers?q=con-&page=2")
+        self.assertEqual(resp_search_p2.status_code, 200)
+        html_search_p2 = resp_search_p2.get_data(as_text=True)
+        self.assertIn(f"Total: {total_db}", html_search_p2)
+        self.assertIn(f"Matching: {con_count}", html_search_p2)
+
+        # Zero matches shows Matching: 0 and friendly empty state
+        resp_zero = self.client.get("/admin/consumers?q=no-match-xyz-404")
+        self.assertEqual(resp_zero.status_code, 200)
+        html_zero = resp_zero.get_data(as_text=True)
+        self.assertIn(f"Total: {total_db}", html_zero)
+        self.assertIn("Matching: 0", html_zero)
+        self.assertIn("No matching consumers found", html_zero)
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():
