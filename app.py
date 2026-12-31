@@ -7,6 +7,7 @@ from flask import Flask, render_template
 from config import CONFIG_MAP
 from database import init_app as init_db_app, init_db
 from routes.admin import admin_bp
+from routes.insights import insights_bp
 from routes.auth import auth_bp
 from routes.billing import billing_bp
 from routes.consumer import consumer_bp
@@ -46,6 +47,7 @@ def create_app(config_name: str = "development", config_overrides: dict | None =
     app.register_blueprint(technician_bp)
     app.register_blueprint(consumer_bp)
     app.register_blueprint(billing_bp)
+    app.register_blueprint(insights_bp)
 
     # Template helpers and context globals.
     @app.context_processor
