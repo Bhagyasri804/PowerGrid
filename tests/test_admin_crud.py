@@ -1,5 +1,6 @@
 """Tests for Admin consumer CRUD and technician service area assignments."""
 
+import re
 import unittest
 from tests.test_base import PowerGridTestCase
 
@@ -66,6 +67,66 @@ class TestAdminCRUD(PowerGridTestCase):
         with self.app.app_context():
             from database import query_one
             self.assertIsNone(query_one("SELECT id FROM consumers WHERE id = ?", (cid,)))
+
+    def test_consumer_name_sorting_preserves_filters_and_pagination(self):
+        self.login("admin", "Admin@123")
+        name_re = re.compile(r'<div class="fw-semibold">([^<]+)</div>')
+
+        with self.app.app_context():
+            from database import query_all
+            all_names_asc = [
+                row["full_name"]
+                for row in query_all(
+                    "SELECT u.full_name FROM consumers con JOIN users u ON u.id = con.user_id ORDER BY u.full_name COLLATE NOCASE ASC, con.id ASC"
+                )
+            ]
+            all_names_desc = list(reversed(all_names_asc))
+            res_names_desc = [
+                row["full_name"]
+                for row in query_all(
+                    "SELECT u.full_name FROM consumers con JOIN users u ON u.id = con.user_id WHERE con.connection_category = 'residential' AND con.status = 'active' ORDER BY u.full_name COLLATE NOCASE DESC, con.id DESC"
+                )
+            ]
+
+        self.assertGreater(len(all_names_asc), 10)
+
+        # Ascending across page 1 and page 2
+        resp_asc_p1 = self.client.get("/admin/consumers?sort=name_asc")
+        self.assertEqual(resp_asc_p1.status_code, 200)
+        html_asc_p1 = resp_asc_p1.get_data(as_text=True)
+        self.assertEqual(name_re.findall(html_asc_p1), all_names_asc[:10])
+        self.assertIn("sort=name_asc", html_asc_p1)
+        self.assertIn("page=2", html_asc_p1)
+        self.assertIn("sort=name_desc", html_asc_p1)
+
+        resp_asc_p2 = self.client.get("/admin/consumers?sort=name_asc&page=2")
+        self.assertEqual(resp_asc_p2.status_code, 200)
+        self.assertEqual(name_re.findall(resp_asc_p2.get_data(as_text=True)), all_names_asc[10:])
+
+        # Descending page 1
+        resp_desc = self.client.get("/admin/consumers?sort=name_desc")
+        self.assertEqual(resp_desc.status_code, 200)
+        html_desc = resp_desc.get_data(as_text=True)
+        self.assertEqual(name_re.findall(html_desc), all_names_desc[:10])
+        self.assertIn('aria-sort="descending"', html_desc)
+
+        # Preserves search and filters when sorting
+        resp_filtered = self.client.get("/admin/consumers?category=residential&status=active&sort=name_desc")
+        self.assertEqual(resp_filtered.status_code, 200)
+        html_filtered = resp_filtered.get_data(as_text=True)
+        self.assertEqual(name_re.findall(html_filtered), res_names_desc[:10])
+        self.assertIn("category=residential", html_filtered)
+        self.assertIn("status=active", html_filtered)
+
+        search_term = all_names_asc[0].split()[0]
+        resp_search = self.client.get(f"/admin/consumers?q={search_term}&sort=name_asc")
+        self.assertEqual(resp_search.status_code, 200)
+        self.assertIn(f"q={search_term}", resp_search.get_data(as_text=True))
+
+        # Invalid sort safely falls back to default ordering
+        resp_invalid = self.client.get("/admin/consumers?sort=invalid;DROP TABLE consumers")
+        self.assertEqual(resp_invalid.status_code, 200)
+        self.assertIn('aria-sort="none"', resp_invalid.get_data(as_text=True))
 
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")

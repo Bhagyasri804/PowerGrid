@@ -137,7 +137,16 @@ def consumers():
     search = request.args.get("q", "").strip()
     category = request.args.get("category", "").strip()
     status = request.args.get("status", "").strip()
+    sort = request.args.get("sort", "").strip().lower()
     page = request.args.get("page", 1, type=int)
+
+    sort_options = {
+        "name_asc": "u.full_name COLLATE NOCASE ASC, con.id ASC",
+        "name_desc": "u.full_name COLLATE NOCASE DESC, con.id DESC",
+    }
+    if sort not in sort_options:
+        sort = ""
+    order_by_sql = sort_options.get(sort, "con.created_at DESC, con.id DESC")
 
     clauses = ["1=1"]
     params = []
@@ -162,7 +171,7 @@ def consumers():
             JOIN users u ON u.id = con.user_id
             LEFT JOIN users bo ON bo.id = con.assigned_billing_officer_id
             WHERE {where_sql}
-            ORDER BY con.created_at DESC, con.id DESC
+            ORDER BY {order_by_sql}
         """,
         count_sql=f"""
             SELECT COUNT(*) FROM consumers con
@@ -178,6 +187,7 @@ def consumers():
         search=search,
         category=category,
         status=status,
+        sort=sort,
         categories=CATEGORIES,
     )
 
