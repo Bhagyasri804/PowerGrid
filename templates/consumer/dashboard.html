@@ -26,11 +26,30 @@
     </div>
   </div>
   <div class="col-xl-3 col-md-6">
-    <div class="pg-kpi-card">
+    <div class="pg-kpi-card" id="monthlyUsageCard">
       <div>
         <div class="pg-kpi-label">Latest Usage</div>
         <div class="pg-kpi-value">{{ "%.1f"|format(latest_units) }} <span class="fs-6 text-muted">kWh</span></div>
         <div class="pg-kpi-sub">{% if consumption_chart.labels %}Period: {{ consumption_chart.labels[-1] }}{% else %}No readings yet{% endif %}</div>
+        <div class="mt-2" id="monthlyUsagePercentage">
+          {% if usage_comparison.direction == 'up' %}
+            <span class="pg-badge badge-soft-danger d-inline-flex align-items-center gap-1">
+              <i class="bi bi-arrow-up-right" aria-hidden="true"></i>+{{ "%.1f"|format(usage_comparison.percent_change) }}% vs {{ usage_comparison.previous_period }}
+            </span>
+          {% elif usage_comparison.direction == 'down' %}
+            <span class="pg-badge badge-soft-success d-inline-flex align-items-center gap-1">
+              <i class="bi bi-arrow-down-right" aria-hidden="true"></i>{{ "%.1f"|format(usage_comparison.percent_change) }}% vs {{ usage_comparison.previous_period }}
+            </span>
+          {% elif usage_comparison.direction == 'flat' %}
+            <span class="pg-badge badge-soft-secondary d-inline-flex align-items-center gap-1">
+              <i class="bi bi-dash" aria-hidden="true"></i>0.0% vs {{ usage_comparison.previous_period }}
+            </span>
+          {% else %}
+            <span class="pg-badge badge-soft-secondary d-inline-flex align-items-center gap-1">
+              <i class="bi bi-info-circle" aria-hidden="true"></i>{{ usage_comparison.status_note }}
+            </span>
+          {% endif %}
+        </div>
       </div>
       <div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-lightning-charge-fill"></i></div>
     </div>

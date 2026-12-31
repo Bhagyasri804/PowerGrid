@@ -817,6 +817,100 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertIn("Assigned Service Areas", html)
         self.assertIn('id="technicianTaskSummary"', html)
 
+    def test_consumer_monthly_usage_percentage_indicator(self):
+        from routes.consumer import _calculate_usage_comparison
+
+        # Unit checks covering increase, decrease, flat, missing, zero, and empty data
+        up = _calculate_usage_comparison(["2026-11", "2026-12"], [100.0, 125.0])
+        self.assertEqual(up["direction"], "up")
+        self.assertEqual(up["percent_change"], 25.0)
+
+        down = _calculate_usage_comparison(["2026-11", "2026-12"], [200.0, 150.0])
+        self.assertEqual(down["direction"], "down")
+        self.assertEqual(down["percent_change"], -25.0)
+
+        flat = _calculate_usage_comparison(["2026-11", "2026-12"], [150.0, 150.0])
+        self.assertEqual(flat["direction"], "flat")
+        self.assertEqual(flat["percent_change"], 0.0)
+
+        single = _calculate_usage_comparison(["2026-12"], [180.0])
+        self.assertEqual(single["direction"], "none")
+        self.assertEqual(single["status_note"], "No previous month data")
+
+        zero_prev = _calculate_usage_comparison(["2026-11", "2026-12"], [0.0, 150.0])
+        self.assertEqual(zero_prev["direction"], "none")
+        self.assertEqual(zero_prev["status_note"], "Previous month usage was 0 kWh")
+
+        empty = _calculate_usage_comparison([], [])
+        self.assertEqual(empty["current_units"], 0.0)
+        self.assertEqual(empty["direction"], "none")
+
+        # End-to-end Consumer dashboard rendering with real SQLite meter_readings
+        with self.app.app_context():
+            con = query_one(
+                """
+                SELECT con.id, c.id AS conn_id, m.id AS meter_id
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                JOIN connections c ON c.consumer_id = con.id
+                LEFT JOIN meters m ON m.connection_id = c.id
+                WHERE u.username = 'consumer1'
+                LIMIT 1
+                """
+            )
+            execute_db("DELETE FROM bills WHERE connection_id = ?", (con["conn_id"],))
+            execute_db("DELETE FROM meter_readings WHERE connection_id = ?", (con["conn_id"],))
+            execute_db(
+                """
+                INSERT INTO meter_readings (connection_id, meter_id, billing_period, reading_date, previous_reading, current_reading, consumption_units, status)
+                VALUES
+                    (?, ?, '2026-11', '2026-11-28', 0, 100, 100, 'verified'),
+                    (?, ?, '2026-12', '2026-12-28', 100, 225, 125, 'verified')
+                """,
+                (con["conn_id"], con["meter_id"], con["conn_id"], con["meter_id"]),
+            )
+
+        self.login("consumer1", "Consumer@123")
+        resp_up = self.client.get("/consumer/dashboard")
+        self.assertEqual(resp_up.status_code, 200)
+        html_up = resp_up.get_data(as_text=True)
+        self.assertIn('id="monthlyUsagePercentage"', html_up)
+        self.assertIn("125.0", html_up)
+        self.assertIn("bi-arrow-up-right", html_up)
+        self.assertIn("+25.0% vs 2026-11", html_up)
+
+        # Reduced usage shows downward indicator
+        with self.app.app_context():
+            execute_db(
+                "UPDATE meter_readings SET current_reading = 180, consumption_units = 80 WHERE connection_id = ? AND billing_period = '2026-12'",
+                (con["conn_id"],),
+            )
+        resp_down = self.client.get("/consumer/dashboard")
+        self.assertEqual(resp_down.status_code, 200)
+        html_down = resp_down.get_data(as_text=True)
+        self.assertIn("bi-arrow-down-right", html_down)
+        self.assertIn("-20.0% vs 2026-11", html_down)
+
+        # Zero previous-month usage handled safely
+        with self.app.app_context():
+            execute_db(
+                "UPDATE meter_readings SET current_reading = 0, consumption_units = 0 WHERE connection_id = ? AND billing_period = '2026-11'",
+                (con["conn_id"],),
+            )
+        resp_zero = self.client.get("/consumer/dashboard")
+        self.assertEqual(resp_zero.status_code, 200)
+        self.assertIn("Previous month usage was 0 kWh", resp_zero.get_data(as_text=True))
+
+        # Single month reading handled safely
+        with self.app.app_context():
+            execute_db(
+                "DELETE FROM meter_readings WHERE connection_id = ? AND billing_period = '2026-11'",
+                (con["conn_id"],),
+            )
+        resp_single = self.client.get("/consumer/dashboard")
+        self.assertEqual(resp_single.status_code, 200)
+        self.assertIn("No previous month data", resp_single.get_data(as_text=True))
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
