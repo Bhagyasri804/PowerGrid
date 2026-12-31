@@ -1255,6 +1255,78 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertIn("Consumer ID copied!", html)
         self.assertIn("Unable to copy Consumer ID. Please copy it manually.", html)
 
+    def test_consumer_consumption_summary_cards_and_isolation(self):
+        def card_value(html, card_id):
+            m = re.search(rf'id="{card_id}".*?<div class="pg-kpi-value">([^<]+)</div>', html, re.S)
+            self.assertIsNotNone(m, f"Missing summary card {card_id}")
+            return m.group(1).strip()
+
+        with self.app.app_context():
+            con1 = query_one(
+                """
+                SELECT con.id, c.id AS conn_id, m.id AS meter_id
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                JOIN connections c ON c.consumer_id = con.id
+                LEFT JOIN meters m ON m.connection_id = c.id
+                WHERE u.username = 'consumer1'
+                LIMIT 1
+                """
+            )
+            con2 = query_one(
+                """
+                SELECT con.id, c.id AS conn_id, m.id AS meter_id
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                JOIN connections c ON c.consumer_id = con.id
+                LEFT JOIN meters m ON m.connection_id = c.id
+                WHERE u.username = 'consumer2'
+                LIMIT 1
+                """
+            )
+            execute_db("DELETE FROM bills WHERE connection_id IN (?, ?)", (con1["conn_id"], con2["conn_id"]))
+            execute_db("DELETE FROM meter_readings WHERE connection_id IN (?, ?)", (con1["conn_id"], con2["conn_id"]))
+
+        # Empty state for consumer1
+        self.login("consumer1", "Consumer@123")
+        resp_empty = self.client.get("/consumer/consumption")
+        self.assertEqual(resp_empty.status_code, 200)
+        html_empty = resp_empty.get_data(as_text=True)
+        for cid in ("summaryTotalUsage", "summaryAverageUsage", "summaryHighestUsage", "summaryLowestUsage"):
+            self.assertEqual(card_value(html_empty, cid), "0.00 kWh")
+        self.assertIn("No readings yet", html_empty)
+
+        # Seed 3 months for consumer1 and an extreme outlier for consumer2 to verify isolation
+        with self.app.app_context():
+            execute_db(
+                """
+                INSERT INTO meter_readings (connection_id, meter_id, billing_period, reading_date, previous_reading, current_reading, consumption_units, status)
+                VALUES
+                    (?, ?, '2026-01', '2026-01-28', 0, 120, 120, 'verified'),
+                    (?, ?, '2026-02', '2026-02-28', 120, 200, 80, 'verified'),
+                    (?, ?, '2026-03', '2026-03-28', 200, 510, 310, 'verified'),
+                    (?, ?, '2026-03', '2026-03-28', 0, 9999, 9999, 'verified')
+                """,
+                (
+                    con1["conn_id"], con1["meter_id"],
+                    con1["conn_id"], con1["meter_id"],
+                    con1["conn_id"], con1["meter_id"],
+                    con2["conn_id"], con2["meter_id"],
+                ),
+            )
+
+        resp = self.client.get("/consumer/consumption?sort=units_desc")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertEqual(card_value(html, "summaryTotalUsage"), "510.00 kWh")
+        self.assertEqual(card_value(html, "summaryAverageUsage"), "170.00 kWh")
+        self.assertEqual(card_value(html, "summaryHighestUsage"), "310.00 kWh")
+        self.assertEqual(card_value(html, "summaryLowestUsage"), "80.00 kWh")
+        self.assertIn("Period: 2026-03", html)
+        self.assertIn("Period: 2026-02", html)
+        self.assertNotIn("9999", html)
+        self.assertIn('<option value="units_desc" selected>', html)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
