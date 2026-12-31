@@ -4,7 +4,10 @@ from services.insights.zone_inventory import REPORT as ZONE_INVENTORY
 
 from services.insights.connection_load import REPORT as CONNECTION_LOAD
 
+from services.insights.meter_inventory import REPORT as METER_INVENTORY
+
 REPORTS = {
+    METER_INVENTORY.slug: METER_INVENTORY,
     CONNECTION_LOAD.slug: CONNECTION_LOAD,
     ZONE_INVENTORY.slug: ZONE_INVENTORY,}
 
