@@ -32,7 +32,10 @@ from services.insights.payment_reconciliation import REPORT as PAYMENT_RECONCILI
 
 from services.insights.verified_unbilled import REPORT as VERIFIED_UNBILLED
 
+from services.insights.consumption_by_period import REPORT as CONSUMPTION_BY_PERIOD
+
 REPORTS = {
+    CONSUMPTION_BY_PERIOD.slug: CONSUMPTION_BY_PERIOD,
     VERIFIED_UNBILLED.slug: VERIFIED_UNBILLED,
     PAYMENT_RECONCILIATION.slug: PAYMENT_RECONCILIATION,
     PAYMENT_VERIFICATION.slug: PAYMENT_VERIFICATION,
