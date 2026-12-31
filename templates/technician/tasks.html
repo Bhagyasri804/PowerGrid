@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Maintenance Tasks{% endblock %}
 {% block content %}
+{% set clear_search_url = url_for('technician.tasks', view=view_mode if view_mode in ('pending', 'completed') else None, status=status_filter or None, sort=sort if sort != 'newest' else None) %}
 <div class="pg-page-header">
   <div>
     <h1 class="pg-page-title">
@@ -9,32 +10,49 @@
     <p class="pg-page-subtitle">Only tasks assigned directly to you are accessible here.</p>
   </div>
   <div class="btn-group btn-group-sm">
-    <a href="{{ url_for('technician.tasks', sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'all' and not status_filter %}btn-navy{% else %}btn-light border{% endif %}">All</a>
-    <a href="{{ url_for('technician.tasks', view='pending', sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'pending' %}btn-navy{% else %}btn-light border{% endif %}">Pending</a>
-    <a href="{{ url_for('technician.tasks', view='completed', sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'completed' %}btn-navy{% else %}btn-light border{% endif %}">Completed</a>
+    <a href="{{ url_for('technician.tasks', q=search or None, sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'all' and not status_filter %}btn-navy{% else %}btn-light border{% endif %}">All</a>
+    <a href="{{ url_for('technician.tasks', view='pending', q=search or None, sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'pending' %}btn-navy{% else %}btn-light border{% endif %}">Pending</a>
+    <a href="{{ url_for('technician.tasks', view='completed', q=search or None, sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'completed' %}btn-navy{% else %}btn-light border{% endif %}">Completed</a>
   </div>
 </div>
 
 <div class="pg-card mb-3">
-  <div class="pg-card-body py-2">
-    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
       {% if view_mode in ('pending', 'completed') %}
         <input type="hidden" name="view" value="{{ view_mode }}">
       {% endif %}
-      <label for="taskStatusFilter" class="small fw-semibold">Filter by Status:</label>
-      <select id="taskStatusFilter" class="form-select form-select-sm" name="status" aria-label="Filter by Status" style="max-width: 190px;">
-        <option value="" {% if not status_filter %}selected{% endif %}>All Statuses</option>
-        {% for st in statuses %}<option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
-      </select>
-      <label for="taskSortSelect" class="small fw-semibold ms-sm-2">Sort by:</label>
-      <select id="taskSortSelect" class="form-select form-select-sm" name="sort" style="max-width: 210px;">
-        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
-        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest First</option>
-        <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Priority (Highest First)</option>
-        <option value="status" {% if sort == 'status' %}selected{% endif %}>Status</option>
-      </select>
-      <button type="submit" class="btn btn-navy btn-sm">Apply</button>
-      <a href="{{ url_for('technician.tasks') }}" class="btn btn-light border btn-sm">Reset</a>
+      <div class="col-md-4">
+        <label for="taskSearch" class="form-label small fw-semibold mb-1">Search Work Orders</label>
+        <div class="input-group input-group-sm">
+          <input id="taskSearch" type="search" class="form-control" name="q" value="{{ search }}" placeholder="ID/code, consumer, description, area...">
+          {% if search %}
+            <a href="{{ clear_search_url }}" id="clearTaskSearch" class="btn btn-outline-secondary" title="Clear Search" aria-label="Clear Search">
+              <i class="bi bi-x-lg" aria-hidden="true"></i> Clear
+            </a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label for="taskStatusFilter" class="form-label small fw-semibold mb-1">Filter by Status:</label>
+        <select id="taskStatusFilter" class="form-select form-select-sm" name="status" aria-label="Filter by Status">
+          <option value="" {% if not status_filter %}selected{% endif %}>All Statuses</option>
+          {% for st in statuses %}<option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="taskSortSelect" class="form-label small fw-semibold mb-1">Sort by:</label>
+        <select id="taskSortSelect" class="form-select form-select-sm" name="sort">
+          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
+          <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+          <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Priority (Highest First)</option>
+          <option value="status" {% if sort == 'status' %}selected{% endif %}>Status</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1"><i class="bi bi-search me-1" aria-hidden="true"></i>Apply</button>
+        <a href="{{ url_for('technician.tasks') }}" class="btn btn-light border btn-sm">Reset</a>
+      </div>
     </form>
   </div>
 </div>
@@ -65,10 +83,26 @@
           <td colspan="8">
             <div class="pg-empty-state">
               <i class="bi bi-list-check"></i>
-              {% if status_filter %}
-                <div class="fw-semibold text-dark mb-1">No {{ status_filter }} work orders found</div>
-                <div class="small mb-2">There are currently no maintenance tasks with status <strong>{{ status_filter }}</strong> assigned to you.</div>
-                <a href="{{ url_for('technician.tasks', sort=sort if sort != 'newest' else None) }}" class="btn btn-light border btn-sm">Show All Statuses</a>
+              {% if search or status_filter %}
+                <div class="fw-semibold text-dark mb-1">
+                  {% if search %}No matching work orders found{% else %}No {{ status_filter }} work orders found{% endif %}
+                </div>
+                <div class="small mb-2">
+                  {% if search %}
+                    No work orders matched "<strong>{{ search }}</strong>"{% if status_filter %} with status <strong>{{ status_filter }}</strong>{% endif %}.
+                    Try searching by work order ID/code, consumer name, consumer code, description, or service area.
+                  {% else %}
+                    There are currently no maintenance tasks with status <strong>{{ status_filter }}</strong> assigned to you.
+                  {% endif %}
+                </div>
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                  {% if search %}
+                    <a href="{{ clear_search_url }}" class="btn btn-light border btn-sm">Clear Search</a>
+                  {% endif %}
+                  {% if status_filter %}
+                    <a href="{{ url_for('technician.tasks', q=search or None, sort=sort if sort != 'newest' else None) }}" class="btn btn-light border btn-sm">Show All Statuses</a>
+                  {% endif %}
+                </div>
               {% else %}
                 No matching maintenance tasks.
               {% endif %}

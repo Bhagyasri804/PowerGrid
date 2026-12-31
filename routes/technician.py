@@ -155,6 +155,7 @@ def profile():
 @roles_required("technician")
 def tasks():
     tech = _require_tech()
+    search = request.args.get("q", "").strip()
     status_filter = request.args.get("status", "").strip()
     if status_filter not in MAINT_STATUSES:
         status_filter = ""
@@ -168,6 +169,22 @@ def tasks():
 
     clauses = ["m.technician_id = ?"]
     params = [tech["id"]]
+    if search:
+        like = f"%{search.lower()}%"
+        clauses.append(
+            "("
+            "CAST(m.id AS TEXT) = ? "
+            "OR LOWER(COALESCE(m.request_code, '')) LIKE ? "
+            "OR LOWER(COALESCE(m.title, '')) LIKE ? "
+            "OR LOWER(COALESCE(m.description, '')) LIKE ? "
+            "OR LOWER(COALESCE(cmp.subject, '')) LIKE ? "
+            "OR LOWER(COALESCE(cmp.description, '')) LIKE ? "
+            "OR LOWER(COALESCE(u.full_name, '')) LIKE ? "
+            "OR LOWER(COALESCE(con.consumer_code, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.service_area, con.service_area, '')) LIKE ?"
+            ")"
+        )
+        params.extend([search, like, like, like, like, like, like, like, like])
     if status_filter:
         clauses.append("m.status = ?")
         params.append(status_filter)
@@ -181,12 +198,14 @@ def tasks():
     rows = query_all(
         f"""
         SELECT m.*, con.consumer_code, u.full_name AS consumer_name, c.connection_number,
-               c.service_address, c.service_area, mt.meter_number, mt.status AS meter_status
+               c.service_address, COALESCE(c.service_area, con.service_area) AS service_area,
+               mt.meter_number, mt.status AS meter_status
         FROM maintenance_records m
         LEFT JOIN consumers con ON con.id = m.consumer_id
         LEFT JOIN users u ON u.id = con.user_id
         LEFT JOIN connections c ON c.id = m.connection_id
         LEFT JOIN meters mt ON mt.id = m.meter_id
+        LEFT JOIN complaints cmp ON cmp.id = m.complaint_id
         WHERE {where_sql}
         ORDER BY {order_by_sql}
         """,
@@ -195,6 +214,7 @@ def tasks():
     return render_template(
         "technician/tasks.html",
         tasks=rows,
+        search=search,
         status_filter=status_filter,
         view_mode=view_mode,
         sort=sort,
