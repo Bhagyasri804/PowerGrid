@@ -68,4 +68,32 @@
     </div>
   </div>
 </div>
+
+<nav aria-label="Bill navigation" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" id="billPaginationNav">
+  {% if prev_bill %}
+    <a href="{{ url_for('consumer.bill_detail', bill_id=prev_bill.id) }}" id="prevBillLink" class="btn btn-outline-navy btn-sm" title="Previous Bill ({{ prev_bill.billing_period }})">
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Previous Bill
+      <span class="d-none d-sm-inline opacity-75 ms-1">({{ prev_bill.billing_period }})</span>
+    </a>
+  {% else %}
+    <span class="btn btn-light border btn-sm disabled" id="prevBillDisabled" aria-disabled="true">
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Previous Bill
+    </span>
+  {% endif %}
+
+  <a href="{{ url_for('consumer.bills') }}" class="btn btn-light border btn-sm">
+    <i class="bi bi-list-ul me-1" aria-hidden="true"></i>All Bills
+  </a>
+
+  {% if next_bill %}
+    <a href="{{ url_for('consumer.bill_detail', bill_id=next_bill.id) }}" id="nextBillLink" class="btn btn-outline-navy btn-sm" title="Next Bill ({{ next_bill.billing_period }})">
+      <span class="d-none d-sm-inline opacity-75 me-1">({{ next_bill.billing_period }})</span>
+      Next Bill<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+    </a>
+  {% else %}
+    <span class="btn btn-light border btn-sm disabled" id="nextBillDisabled" aria-disabled="true">
+      Next Bill<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+    </span>
+  {% endif %}
+</nav>
 {% endblock %}

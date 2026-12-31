@@ -997,6 +997,63 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertNotIn("PG-BADGE-2", resp_paid.get_data(as_text=True))
         self.assertEqual(self.app.jinja_env.filters["status_badge"]("cancelled"), "dark")
 
+    def test_consumer_bill_prev_next_navigation_and_isolation(self):
+        with self.app.app_context():
+            con1_bills = query_all(
+                """
+                SELECT b.id, b.bill_number, b.billing_period
+                FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer1'
+                ORDER BY b.billing_period ASC, b.id ASC
+                """
+            )
+            con2_bill = query_one(
+                """
+                SELECT b.id
+                FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer2'
+                LIMIT 1
+                """
+            )
+        self.assertGreaterEqual(len(con1_bills), 3)
+        oldest, middle, newest = con1_bills[0], con1_bills[1], con1_bills[-1]
+        prev_of_middle = con1_bills[0]
+        next_of_middle = con1_bills[2]
+
+        self.login("consumer1", "Consumer@123")
+
+        # Oldest bill: Previous disabled, Next links to second-oldest
+        resp_old = self.client.get(f"/consumer/bills/{oldest['id']}")
+        self.assertEqual(resp_old.status_code, 200)
+        html_old = resp_old.get_data(as_text=True)
+        self.assertIn('id="prevBillDisabled"', html_old)
+        self.assertNotIn('id="prevBillLink"', html_old)
+        self.assertIn(f'href="/consumer/bills/{middle["id"]}" id="nextBillLink"', html_old)
+        self.assertIn("Download PDF", html_old)
+
+        # Middle bill: both Previous and Next enabled and point to consumer1's adjacent bills
+        resp_mid = self.client.get(f"/consumer/bills/{middle['id']}")
+        self.assertEqual(resp_mid.status_code, 200)
+        html_mid = resp_mid.get_data(as_text=True)
+        self.assertIn(f'href="/consumer/bills/{prev_of_middle["id"]}" id="prevBillLink"', html_mid)
+        self.assertIn(f'href="/consumer/bills/{next_of_middle["id"]}" id="nextBillLink"', html_mid)
+        self.assertNotIn(f"/consumer/bills/{con2_bill['id']}", html_mid)
+
+        # Newest bill: Previous enabled, Next disabled
+        resp_new = self.client.get(f"/consumer/bills/{newest['id']}")
+        self.assertEqual(resp_new.status_code, 200)
+        html_new = resp_new.get_data(as_text=True)
+        self.assertIn(f'href="/consumer/bills/{con1_bills[-2]["id"]}" id="prevBillLink"', html_new)
+        self.assertIn('id="nextBillDisabled"', html_new)
+        self.assertNotIn('id="nextBillLink"', html_new)
+
+        # Isolation: consumer1 still cannot open consumer2's bill directly
+        self.assertEqual(self.client.get(f"/consumer/bills/{con2_bill['id']}").status_code, 403)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
