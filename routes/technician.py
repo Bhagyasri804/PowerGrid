@@ -124,6 +124,19 @@ def dashboard():
         """,
         (tech["id"],),
     )
+    recent_maintenance = query_all(
+        """
+        SELECT m.id, m.request_code, m.maintenance_type, m.status, m.updated_at,
+               u.full_name AS consumer_name
+        FROM maintenance_records m
+        LEFT JOIN consumers con ON con.id = m.consumer_id
+        LEFT JOIN users u ON u.id = con.user_id
+        WHERE m.technician_id = ?
+        ORDER BY COALESCE(m.updated_at, m.created_at) DESC, m.id DESC
+        LIMIT 5
+        """,
+        (tech["id"],),
+    )
     areas = query_all(
         "SELECT * FROM service_assignments WHERE technician_id = ? ORDER BY created_at DESC",
         (tech["id"],),
@@ -135,6 +148,7 @@ def dashboard():
         counts=counts,
         readings_count=readings_count,
         active_tasks=active_tasks,
+        recent_maintenance=recent_maintenance,
         areas=areas,
         status_chart=status_chart,
     )
