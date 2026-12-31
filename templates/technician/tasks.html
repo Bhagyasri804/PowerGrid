@@ -9,19 +9,29 @@
     <p class="pg-page-subtitle">Only tasks assigned directly to you are accessible here.</p>
   </div>
   <div class="btn-group btn-group-sm">
-    <a href="{{ url_for('technician.tasks') }}" class="btn {% if view_mode == 'all' and not status_filter %}btn-navy{% else %}btn-light border{% endif %}">All</a>
-    <a href="{{ url_for('technician.tasks', view='pending') }}" class="btn {% if view_mode == 'pending' %}btn-navy{% else %}btn-light border{% endif %}">Pending</a>
-    <a href="{{ url_for('technician.tasks', view='completed') }}" class="btn {% if view_mode == 'completed' %}btn-navy{% else %}btn-light border{% endif %}">Completed</a>
+    <a href="{{ url_for('technician.tasks', sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'all' and not status_filter %}btn-navy{% else %}btn-light border{% endif %}">All</a>
+    <a href="{{ url_for('technician.tasks', view='pending', sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'pending' %}btn-navy{% else %}btn-light border{% endif %}">Pending</a>
+    <a href="{{ url_for('technician.tasks', view='completed', sort=sort if sort != 'newest' else None) }}" class="btn {% if view_mode == 'completed' %}btn-navy{% else %}btn-light border{% endif %}">Completed</a>
   </div>
 </div>
 
 <div class="pg-card mb-3">
   <div class="pg-card-body py-2">
     <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
-      <label class="small fw-semibold">Filter by status:</label>
-      <select class="form-select form-select-sm" name="status" style="max-width: 220px;">
+      {% if view_mode in ('pending', 'completed') %}
+        <input type="hidden" name="view" value="{{ view_mode }}">
+      {% endif %}
+      <label for="taskStatusFilter" class="small fw-semibold">Filter by status:</label>
+      <select id="taskStatusFilter" class="form-select form-select-sm" name="status" style="max-width: 190px;">
         <option value="">All Statuses</option>
         {% for st in statuses %}<option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+      </select>
+      <label for="taskSortSelect" class="small fw-semibold ms-sm-2">Sort by:</label>
+      <select id="taskSortSelect" class="form-select form-select-sm" name="sort" style="max-width: 210px;">
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
+        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+        <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Priority (Highest First)</option>
+        <option value="status" {% if sort == 'status' %}selected{% endif %}>Status</option>
       </select>
       <button type="submit" class="btn btn-navy btn-sm">Apply</button>
       <a href="{{ url_for('technician.tasks') }}" class="btn btn-light border btn-sm">Reset</a>
