@@ -10,7 +10,10 @@ from services.insights.calibration_register import REPORT as CALIBRATION_REGISTE
 
 from services.insights.load_by_category import REPORT as LOAD_BY_CATEGORY
 
+from services.insights.tariff_registry import REPORT as TARIFF_REGISTRY
+
 REPORTS = {
+    TARIFF_REGISTRY.slug: TARIFF_REGISTRY,
     LOAD_BY_CATEGORY.slug: LOAD_BY_CATEGORY,
     CALIBRATION_REGISTER.slug: CALIBRATION_REGISTER,
     METER_INVENTORY.slug: METER_INVENTORY,
