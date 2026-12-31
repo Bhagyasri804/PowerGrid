@@ -242,6 +242,58 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertNotIn("MNT-OTHER-1", html_filtered)
         self.assertIn('<option value="oldest" selected>', html_filtered)
 
+    def test_technician_priority_badges_rendering_and_edge_cases(self):
+        from routes.technician import _task_priority_badge
+
+        # Direct helper checks for supported and unexpected/missing priorities
+        self.assertEqual(_task_priority_badge("critical"), ("danger", "bi-exclamation-octagon-fill", "Critical"))
+        self.assertEqual(_task_priority_badge("CRITICAL"), ("danger", "bi-exclamation-octagon-fill", "Critical"))
+        self.assertEqual(_task_priority_badge("high"), ("warning", "bi-arrow-up-circle-fill", "High"))
+        self.assertEqual(_task_priority_badge("medium"), ("primary", "bi-dash-circle-fill", "Medium"))
+        self.assertEqual(_task_priority_badge("low"), ("secondary", "bi-arrow-down-circle-fill", "Low"))
+        self.assertEqual(_task_priority_badge("  urgent "), ("secondary", "bi-question-circle", "Urgent"))
+        self.assertEqual(_task_priority_badge(""), ("secondary", "bi-question-circle", "Unknown"))
+        self.assertEqual(_task_priority_badge(None), ("secondary", "bi-question-circle", "Unknown"))
+
+        # End-to-end rendered badges in /technician/tasks from real SQLite records
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            execute_db(
+                """
+                INSERT INTO maintenance_records (request_code, technician_id, title, priority, status, created_at)
+                VALUES
+                    ('MNT-PRIO-CRIT', ?, 'Crit Check', 'critical', 'Pending', '2026-12-01 09:00:00'),
+                    ('MNT-PRIO-HIGH', ?, 'High Check', 'high', 'Assigned', '2026-12-02 09:00:00'),
+                    ('MNT-PRIO-MED',  ?, 'Med Check',  'medium', 'In Progress', '2026-12-03 09:00:00'),
+                    ('MNT-PRIO-LOW',  ?, 'Low Check',  'low', 'Completed', '2026-12-04 09:00:00')
+                """,
+                (tech1["id"], tech1["id"], tech1["id"], tech1["id"]),
+            )
+
+        self.login("tech1", "Tech@123")
+        resp = self.client.get("/technician/tasks?sort=priority")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        self.assertIn("badge-soft-danger", html)
+        self.assertIn("bi-exclamation-octagon-fill", html)
+        self.assertIn("Critical", html)
+        self.assertIn("badge-soft-warning", html)
+        self.assertIn("bi-arrow-up-circle-fill", html)
+        self.assertIn("High", html)
+        self.assertIn("badge-soft-primary", html)
+        self.assertIn("bi-dash-circle-fill", html)
+        self.assertIn("Medium", html)
+        self.assertIn("badge-soft-secondary", html)
+        self.assertIn("bi-arrow-down-circle-fill", html)
+        self.assertIn("Low", html)
+        self.assertIn('<option value="priority" selected>', html)
+
+        # Ensure global status_badge filter remains untouched for other dashboards
+        self.assertEqual(self.app.jinja_env.filters["status_badge"]("medium"), "info")
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")

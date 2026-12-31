@@ -39,6 +39,22 @@ TASK_SORT_OPTIONS = {
         "ELSE 6 END ASC, m.created_at DESC, m.id DESC"
     ),
 }
+TASK_PRIORITY_BADGES = {
+    "critical": ("danger", "bi-exclamation-octagon-fill"),
+    "high": ("warning", "bi-arrow-up-circle-fill"),
+    "medium": ("primary", "bi-dash-circle-fill"),
+    "low": ("secondary", "bi-arrow-down-circle-fill"),
+}
+
+
+def _task_priority_badge(priority) -> tuple[str, str, str]:
+    """Return (badge_variant, icon_class, label) for a work-order priority."""
+    raw = str(priority or "").strip()
+    key = raw.lower()
+    if not key:
+        return ("secondary", "bi-question-circle", "Unknown")
+    variant, icon = TASK_PRIORITY_BADGES.get(key, ("secondary", "bi-question-circle"))
+    return (variant, icon, raw.title())
 
 
 def _authorized_connection_ids(tech) -> set[int]:
@@ -177,6 +193,7 @@ def tasks():
         view_mode=view_mode,
         sort=sort,
         statuses=MAINT_STATUSES,
+        task_priority_badge=_task_priority_badge,
     )
 
 
