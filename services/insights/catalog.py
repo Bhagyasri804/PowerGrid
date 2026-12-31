@@ -12,7 +12,10 @@ from services.insights.load_by_category import REPORT as LOAD_BY_CATEGORY
 
 from services.insights.tariff_registry import REPORT as TARIFF_REGISTRY
 
+from services.insights.unmetered_connections import REPORT as UNMETERED_CONNECTIONS
+
 REPORTS = {
+    UNMETERED_CONNECTIONS.slug: UNMETERED_CONNECTIONS,
     TARIFF_REGISTRY.slug: TARIFF_REGISTRY,
     LOAD_BY_CATEGORY.slug: LOAD_BY_CATEGORY,
     CALIBRATION_REGISTER.slug: CALIBRATION_REGISTER,
