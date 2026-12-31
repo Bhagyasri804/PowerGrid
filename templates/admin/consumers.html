@@ -14,8 +14,8 @@
   <div class="pg-card-body py-3">
     <form method="get" class="row g-2 align-items-end">
       <div class="col-md-4">
-        <label class="form-label small fw-semibold mb-1">Search Consumers</label>
-        <input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Name, code, email, username, or area...">
+        <label for="consumerSearch" class="form-label small fw-semibold mb-1">Search Consumers</label>
+        <input id="consumerSearch" type="search" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Name, ID/code, email, username, or area...">
       </div>
       <div class="col-md-2">
         <label class="form-label small fw-semibold mb-1">Connection Type</label>
@@ -102,7 +102,27 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-people"></i>No consumers match your criteria.</div></td></tr>
+        <tr>
+          <td colspan="8">
+            <div class="pg-empty-state">
+              <i class="bi bi-search"></i>
+              {% if search or category or status %}
+                <div class="fw-semibold text-dark mb-1">No matching consumers found</div>
+                <div class="small mb-3">
+                  {% if search %}
+                    No consumers matched "<strong>{{ search }}</strong>"{% if category or status %} with the selected filters{% endif %}.
+                  {% else %}
+                    No consumers match the selected filters.
+                  {% endif %}
+                  Try searching by consumer name, consumer ID/code, or email.
+                </div>
+                <a href="{{ url_for('admin.consumers', sort=sort or None) }}" class="btn btn-light border btn-sm">Clear Search &amp; Filters</a>
+              {% else %}
+                No consumers have been registered yet.
+              {% endif %}
+            </div>
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
