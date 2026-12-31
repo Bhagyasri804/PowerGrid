@@ -151,9 +151,12 @@ def consumers():
     clauses = ["1=1"]
     params = []
     if search:
-        like = f"%{search}%"
-        clauses.append("(u.full_name LIKE ? OR u.email LIKE ? OR u.username LIKE ? OR con.consumer_code LIKE ? OR con.service_area LIKE ?)")
-        params.extend([like, like, like, like, like])
+        like = f"%{search.lower()}%"
+        clauses.append(
+            "(LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(u.username) LIKE ? "
+            "OR LOWER(con.consumer_code) LIKE ? OR LOWER(con.service_area) LIKE ? OR CAST(con.id AS TEXT) = ?)"
+        )
+        params.extend([like, like, like, like, like, search])
     if category in CATEGORIES:
         clauses.append("con.connection_category = ?")
         params.append(category)

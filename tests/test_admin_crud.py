@@ -128,6 +128,92 @@ class TestAdminCRUD(PowerGridTestCase):
         self.assertEqual(resp_invalid.status_code, 200)
         self.assertIn('aria-sort="none"', resp_invalid.get_data(as_text=True))
 
+    def test_consumer_search_case_insensitive_and_empty_state(self):
+        self.login("admin", "Admin@123")
+        name_re = re.compile(r'<div class="fw-semibold">([^<]+)</div>')
+
+        with self.app.app_context():
+            from database import query_one, query_all
+            target = query_one(
+                """
+                SELECT con.id, con.consumer_code, con.connection_category, con.status, u.full_name, u.email
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                ORDER BY con.id ASC
+                LIMIT 1
+                """
+            )
+            con_names_desc = [
+                row["full_name"]
+                for row in query_all(
+                    """
+                    SELECT u.full_name FROM consumers con
+                    JOIN users u ON u.id = con.user_id
+                    WHERE LOWER(con.consumer_code) LIKE '%con-%'
+                    ORDER BY u.full_name COLLATE NOCASE DESC, con.id DESC
+                    """
+                )
+            ]
+
+        self.assertIsNotNone(target)
+
+        # Case-insensitive search by full name
+        resp_name = self.client.get(f"/admin/consumers?q={target['full_name'].upper()}")
+        self.assertEqual(resp_name.status_code, 200)
+        self.assertEqual(name_re.findall(resp_name.get_data(as_text=True)), [target["full_name"]])
+
+        # Case-insensitive search by consumer code
+        resp_code = self.client.get(f"/admin/consumers?q={target['consumer_code'].lower()}")
+        self.assertEqual(resp_code.status_code, 200)
+        self.assertEqual(name_re.findall(resp_code.get_data(as_text=True)), [target["full_name"]])
+
+        # Search by numeric database consumer ID (distinct from consumer_code)
+        with self.app.app_context():
+            from database import execute_db
+            execute_db("UPDATE consumers SET consumer_code = 'CON-9876' WHERE id = ?", (target["id"],))
+            id_to_find = str(target["id"])
+        resp_id = self.client.get(f"/admin/consumers?q={id_to_find}&sort=name_asc")
+        self.assertEqual(resp_id.status_code, 200)
+        self.assertIn(target["full_name"], name_re.findall(resp_id.get_data(as_text=True)))
+
+        # Restore original consumer_code for subsequent checks
+        with self.app.app_context():
+            from database import execute_db
+            execute_db("UPDATE consumers SET consumer_code = ? WHERE id = ?", (target["consumer_code"], target["id"]))
+
+        # Case-insensitive search by email
+        resp_email = self.client.get(f"/admin/consumers?q={target['email'].upper()}")
+        self.assertEqual(resp_email.status_code, 200)
+        self.assertEqual(name_re.findall(resp_email.get_data(as_text=True)), [target["full_name"]])
+
+        # Combined search + category/status filters + sort + pagination
+        resp_combo = self.client.get(
+            f"/admin/consumers?q={target['full_name'].lower()}&category={target['connection_category']}&status={target['status']}&sort=name_desc"
+        )
+        self.assertEqual(resp_combo.status_code, 200)
+        html_combo = resp_combo.get_data(as_text=True)
+        self.assertEqual(name_re.findall(html_combo), [target["full_name"]])
+        self.assertIn('aria-sort="descending"', html_combo)
+        self.assertIn(f"category={target['connection_category']}", html_combo)
+        self.assertIn(f"status={target['status']}", html_combo)
+
+        resp_p2 = self.client.get("/admin/consumers?q=con-&sort=name_desc&page=2")
+        self.assertEqual(resp_p2.status_code, 200)
+        html_p2 = resp_p2.get_data(as_text=True)
+        self.assertEqual(name_re.findall(html_p2), con_names_desc[10:])
+        self.assertIn("q=con-", html_p2)
+        self.assertIn("sort=name_desc", html_p2)
+
+        # Helpful empty state when no consumers match (preserving sort in clear link)
+        missing_query = "no-such-consumer-9999"
+        resp_empty = self.client.get(f"/admin/consumers?q={missing_query}&sort=name_asc")
+        self.assertEqual(resp_empty.status_code, 200)
+        html_empty = resp_empty.get_data(as_text=True)
+        self.assertIn("No matching consumers found", html_empty)
+        self.assertIn(missing_query, html_empty)
+        self.assertIn("Clear Search &amp; Filters", html_empty)
+        self.assertIn("sort=name_asc", html_empty)
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():
