@@ -38,7 +38,10 @@ from services.insights.reading_review import REPORT as READING_REVIEW
 
 from services.insights.reading_anomalies import REPORT as READING_ANOMALIES
 
+from services.insights.faulty_readings import REPORT as FAULTY_READINGS
+
 REPORTS = {
+    FAULTY_READINGS.slug: FAULTY_READINGS,
     READING_ANOMALIES.slug: READING_ANOMALIES,
     READING_REVIEW.slug: READING_REVIEW,
     CONSUMPTION_BY_PERIOD.slug: CONSUMPTION_BY_PERIOD,
