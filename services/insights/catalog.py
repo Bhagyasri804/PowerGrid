@@ -52,7 +52,10 @@ from services.insights.field_schedule import REPORT as FIELD_SCHEDULE
 
 from services.insights.field_completions import REPORT as FIELD_COMPLETIONS
 
+from services.insights.field_priority import REPORT as FIELD_PRIORITY
+
 REPORTS = {
+    FIELD_PRIORITY.slug: FIELD_PRIORITY,
     FIELD_COMPLETIONS.slug: FIELD_COMPLETIONS,
     FIELD_SCHEDULE.slug: FIELD_SCHEDULE,
     TECHNICIAN_ASSIGNMENTS.slug: TECHNICIAN_ASSIGNMENTS,
