@@ -290,7 +290,36 @@ def bill_detail(bill_id: int):
         "SELECT * FROM payments WHERE bill_id = ? AND consumer_id = ? ORDER BY payment_date DESC",
         (bill_id, consumer["id"]),
     )
-    return render_template("consumer/bill_detail.html", bill=bill, breakdown=breakdown, payments=payments)
+    prev_bill = query_one(
+        """
+        SELECT id, bill_number, billing_period
+        FROM bills
+        WHERE consumer_id = ?
+          AND (billing_period < ? OR (billing_period = ? AND id < ?))
+        ORDER BY billing_period DESC, id DESC
+        LIMIT 1
+        """,
+        (consumer["id"], bill["billing_period"], bill["billing_period"], bill["id"]),
+    )
+    next_bill = query_one(
+        """
+        SELECT id, bill_number, billing_period
+        FROM bills
+        WHERE consumer_id = ?
+          AND (billing_period > ? OR (billing_period = ? AND id > ?))
+        ORDER BY billing_period ASC, id ASC
+        LIMIT 1
+        """,
+        (consumer["id"], bill["billing_period"], bill["billing_period"], bill["id"]),
+    )
+    return render_template(
+        "consumer/bill_detail.html",
+        bill=bill,
+        breakdown=breakdown,
+        payments=payments,
+        prev_bill=prev_bill,
+        next_bill=next_bill,
+    )
 
 
 @consumer_bp.route("/bills/<int:bill_id>/pdf")
