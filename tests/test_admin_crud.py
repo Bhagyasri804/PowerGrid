@@ -387,6 +387,50 @@ class TestAdminCRUD(PowerGridTestCase):
         self.assertEqual(resp_p2.status_code, 200)
         self.assertIn("copy-consumer-btn", resp_p2.get_data(as_text=True))
 
+    def test_clear_consumer_filters_visibility_and_reset(self):
+        self.login("admin", "Admin@123")
+        with self.app.app_context():
+            from database import query_one
+            total_db = query_one("SELECT COUNT(*) AS cnt FROM consumers")["cnt"]
+
+        # Hidden on default unfiltered listing
+        resp_default = self.client.get("/admin/consumers")
+        self.assertEqual(resp_default.status_code, 200)
+        html_default = resp_default.get_data(as_text=True)
+        self.assertNotIn('id="clearConsumerFilters"', html_default)
+        self.assertIn(f"Showing all {total_db}", html_default)
+
+        # Hidden when only invalid query parameters are supplied
+        resp_invalid = self.client.get("/admin/consumers?category=invalid&status=unknown&sort=bad")
+        self.assertEqual(resp_invalid.status_code, 200)
+        self.assertNotIn('id="clearConsumerFilters"', resp_invalid.get_data(as_text=True))
+
+        # Visible when search, category, status, or sort is active
+        for url in (
+            "/admin/consumers?q=con-",
+            "/admin/consumers?category=residential",
+            "/admin/consumers?status=active",
+            "/admin/consumers?sort=name_asc",
+            "/admin/consumers?q=con-&category=residential&status=active&sort=name_desc&page=2",
+        ):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            html = resp.get_data(as_text=True)
+            self.assertIn('id="clearConsumerFilters"', html)
+            self.assertIn('href="/admin/consumers"', html)
+            self.assertIn("Clear Filters", html)
+
+        # Following the Clear Filters target resets search, filters, sorting, and pagination
+        resp_cleared = self.client.get("/admin/consumers")
+        self.assertEqual(resp_cleared.status_code, 200)
+        html_cleared = resp_cleared.get_data(as_text=True)
+        self.assertNotIn('id="clearConsumerFilters"', html_cleared)
+        self.assertIn(f"Showing all {total_db}", html_cleared)
+        self.assertIn(f"Showing <strong>1–10</strong> of <strong>{total_db}</strong>", html_cleared)
+        self.assertIn('aria-sort="none"', html_cleared)
+        self.assertIn("copy-consumer-btn", html_cleared)
+        self.assertIn("badge-soft-success", html_cleared)
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():
