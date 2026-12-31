@@ -122,6 +122,11 @@
         </ul>
       {% endif %}
 
+      <div class="pg-nav-section">Insights</div>
+      <ul class="pg-nav">
+        <li><a href="{{ url_for('insights.index') }}" class="pg-nav-link {% if ep.startswith('insights.') %}active{% endif %}"><i class="bi bi-graph-up-arrow"></i> Operations Insights</a></li>
+      </ul>
+
       <div class="pg-nav-section mt-auto">Account</div>
       <ul class="pg-nav pb-3">
         <li><a href="{{ url_for('auth.profile') }}" class="pg-nav-link {% if ep == 'auth.profile' %}active{% endif %}"><i class="bi bi-person-gear"></i> Profile</a></li>
