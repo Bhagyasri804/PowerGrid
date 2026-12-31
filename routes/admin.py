@@ -43,6 +43,21 @@ SERVICE_AREAS = ["North Zone", "Central Zone", "South Zone", "East Zone", "West 
 CATEGORIES = ["residential", "commercial", "industrial", "agricultural"]
 MAINT_STATUSES = ["Pending", "Assigned", "In Progress", "Completed", "Rejected"]
 COMPLAINT_STATUSES = ["Pending", "Assigned", "In Progress", "Resolved", "Closed", "Rejected"]
+CONSUMER_STATUS_BADGES = {
+    "active": ("success", "bi-check-circle-fill"),
+    "inactive": ("danger", "bi-x-circle-fill"),
+    "suspended": ("danger", "bi-slash-circle-fill"),
+}
+
+
+def _consumer_status_badge(status) -> tuple[str, str, str]:
+    """Return (badge_variant, icon_class, label) for a consumer status."""
+    raw = str(status or "").strip()
+    key = raw.lower()
+    if not key:
+        return ("secondary", "bi-question-circle", "Unknown")
+    variant, icon = CONSUMER_STATUS_BADGES.get(key, ("secondary", "bi-question-circle"))
+    return (variant, icon, raw.title())
 
 
 def _billing_officers():
@@ -200,6 +215,7 @@ def consumers():
         status=status,
         sort=sort,
         categories=CATEGORIES,
+        consumer_status_badge=_consumer_status_badge,
     )
 
 
