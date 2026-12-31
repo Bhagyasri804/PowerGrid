@@ -165,6 +165,7 @@ def consumers():
         params.append(status)
 
     where_sql = " AND ".join(clauses)
+    has_filters = len(clauses) > 1
     pagination = paginate_query(
         select_sql=f"""
             SELECT con.*, u.username, u.full_name, u.email, u.phone, u.is_active,
@@ -184,9 +185,16 @@ def consumers():
         params=tuple(params),
         page=page,
     )
+    total_consumers = (
+        query_one("SELECT COUNT(*) AS cnt FROM consumers")["cnt"]
+        if has_filters
+        else pagination.total
+    )
     return render_template(
         "admin/consumers.html",
         pagination=pagination,
+        total_consumers=total_consumers,
+        has_filters=has_filters,
         search=search,
         category=category,
         status=status,
