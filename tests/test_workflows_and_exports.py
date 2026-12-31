@@ -492,6 +492,127 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertEqual(resp_t2.status_code, 200)
         self.assertEqual(code_re.findall(resp_t2.get_data(as_text=True)), ["FLT-OTHER-P"])
 
+    def test_technician_work_order_search_and_isolation(self):
+        code_re = re.compile(r'<td class="fw-semibold">([^<]+)</td>')
+
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            tech2 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech2'"
+            )
+            consumer = query_one(
+                """
+                SELECT con.id, con.consumer_code, con.service_area, u.full_name, c.id AS conn_id
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                JOIN connections c ON c.consumer_id = con.id
+                ORDER BY con.id ASC
+                LIMIT 1
+                """
+            )
+            execute_db("DELETE FROM maintenance_records")
+            cmp_id = execute_db(
+                """
+                INSERT INTO complaints (complaint_code, consumer_id, connection_id, subject, description, status)
+                VALUES ('CMP-SRCH-1', ?, ?, 'Flickering Lamp Issue', 'Transformer humming loudly at midnight', 'Assigned')
+                """,
+                (consumer["id"], consumer["conn_id"]),
+            )
+            t1_id = execute_db(
+                """
+                INSERT INTO maintenance_records (
+                    request_code, technician_id, consumer_id, connection_id, complaint_id,
+                    title, description, priority, status, created_at
+                ) VALUES ('MNT-SRCH-101', ?, ?, ?, ?, 'Check Flicker', 'Inspect panel breaker', 'high', 'Pending', '2026-06-01 09:00:00')
+                """,
+                (tech1["id"], consumer["id"], consumer["conn_id"], cmp_id),
+            )
+            execute_db(
+                """
+                INSERT INTO maintenance_records (
+                    request_code, technician_id, title, description, priority, status, created_at
+                ) VALUES ('MNT-SRCH-202', ?, 'Routine Pole Audit', 'Visual line check', 'critical', 'Pending', '2026-07-01 09:00:00')
+                """,
+                (tech1["id"],),
+            )
+            execute_db(
+                """
+                INSERT INTO maintenance_records (
+                    request_code, technician_id, consumer_id, connection_id, complaint_id,
+                    title, description, priority, status, created_at
+                ) VALUES ('MNT-T2-SECRET', ?, ?, ?, ?, 'Secret Task', 'Transformer humming loudly at midnight', 'critical', 'Pending', '2026-08-01 09:00:00')
+                """,
+                (tech2["id"], consumer["id"], consumer["conn_id"], cmp_id),
+            )
+
+        self.login("tech1", "Tech@123")
+
+        # 1. Search by numeric work order ID
+        resp_id = self.client.get(f"/technician/tasks?q={t1_id}")
+        self.assertEqual(resp_id.status_code, 200)
+        self.assertEqual(code_re.findall(resp_id.get_data(as_text=True)), ["MNT-SRCH-101"])
+
+        # 2. Case-insensitive partial search by work order code
+        resp_code = self.client.get("/technician/tasks?q=srch-10")
+        self.assertEqual(resp_code.status_code, 200)
+        html_code = resp_code.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_code), ["MNT-SRCH-101"])
+        self.assertIn('value="srch-10"', html_code)
+
+        # 3. Case-insensitive search by consumer name
+        resp_name = self.client.get(f"/technician/tasks?q={consumer['full_name'].split()[0].upper()}")
+        self.assertEqual(resp_name.status_code, 200)
+        self.assertEqual(code_re.findall(resp_name.get_data(as_text=True)), ["MNT-SRCH-101"])
+
+        # 4. Case-insensitive search by consumer code
+        resp_ccode = self.client.get(f"/technician/tasks?q={consumer['consumer_code'].lower()}")
+        self.assertEqual(resp_ccode.status_code, 200)
+        self.assertEqual(code_re.findall(resp_ccode.get_data(as_text=True)), ["MNT-SRCH-101"])
+
+        # 5. Case-insensitive partial search by linked complaint description (must isolate tech2!)
+        resp_desc = self.client.get("/technician/tasks?q=transformer+humming")
+        self.assertEqual(resp_desc.status_code, 200)
+        html_desc = resp_desc.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_desc), ["MNT-SRCH-101"])
+        self.assertNotIn("MNT-T2-SECRET", html_desc)
+
+        # 6. Case-insensitive search by service area (must isolate tech2!)
+        resp_area = self.client.get(f"/technician/tasks?q={consumer['service_area'].lower()}")
+        self.assertEqual(resp_area.status_code, 200)
+        html_area = resp_area.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_area), ["MNT-SRCH-101"])
+        self.assertNotIn("MNT-T2-SECRET", html_area)
+
+        # 7. Combined search + status filter + sorting + clear-search link preserving status & sort
+        resp_combo = self.client.get("/technician/tasks?q=srch&status=Pending&sort=priority")
+        self.assertEqual(resp_combo.status_code, 200)
+        html_combo = resp_combo.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_combo), ["MNT-SRCH-202", "MNT-SRCH-101"])
+        self.assertIn('id="clearTaskSearch"', html_combo)
+        self.assertIn('href="/technician/tasks?status=Pending&amp;sort=priority"', html_combo)
+
+        # 8. Clear search button hidden when search is empty
+        resp_plain = self.client.get("/technician/tasks?status=Pending&sort=priority")
+        self.assertEqual(resp_plain.status_code, 200)
+        self.assertNotIn('id="clearTaskSearch"', resp_plain.get_data(as_text=True))
+
+        # 9. Empty search results message
+        resp_empty = self.client.get("/technician/tasks?q=no-match-task-999")
+        self.assertEqual(resp_empty.status_code, 200)
+        html_empty = resp_empty.get_data(as_text=True)
+        self.assertIn("No matching work orders found", html_empty)
+        self.assertIn("no-match-task-999", html_empty)
+        self.assertIn("Clear Search", html_empty)
+
+        # 10. Technician 2 sees only their own record for the same query
+        self.logout()
+        self.login("tech2", "Tech@123")
+        resp_t2 = self.client.get("/technician/tasks?q=transformer+humming")
+        self.assertEqual(resp_t2.status_code, 200)
+        self.assertEqual(code_re.findall(resp_t2.get_data(as_text=True)), ["MNT-T2-SECRET"])
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
