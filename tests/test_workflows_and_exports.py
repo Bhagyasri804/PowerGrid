@@ -1221,6 +1221,40 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         for b in con1_all:
             self.assertIn(b["bill_number"], html_invalid_status)
 
+    def test_consumer_dashboard_copy_id_button(self):
+        with self.app.app_context():
+            con1 = query_one(
+                """
+                SELECT con.consumer_code
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer1'
+                """
+            )
+            con2 = query_one(
+                """
+                SELECT con.consumer_code
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer2'
+                """
+            )
+
+        self.login("consumer1", "Consumer@123")
+        resp = self.client.get("/consumer/dashboard")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        self.assertIn('id="copyConsumerIdBtn"', html)
+        self.assertIn(f'data-consumer-id="{con1["consumer_code"]}"', html)
+        self.assertNotIn(f'data-consumer-id="{con2["consumer_code"]}"', html)
+        self.assertIn('title="Copy Consumer ID"', html)
+        self.assertIn('aria-label="Copy Consumer ID"', html)
+        self.assertIn('id="copyConsumerIdFeedback"', html)
+        self.assertIn("navigator.clipboard.writeText(consumerId)", html)
+        self.assertIn("Consumer ID copied!", html)
+        self.assertIn("Unable to copy Consumer ID. Please copy it manually.", html)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
