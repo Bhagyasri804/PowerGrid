@@ -34,7 +34,10 @@ from services.insights.verified_unbilled import REPORT as VERIFIED_UNBILLED
 
 from services.insights.consumption_by_period import REPORT as CONSUMPTION_BY_PERIOD
 
+from services.insights.reading_review import REPORT as READING_REVIEW
+
 REPORTS = {
+    READING_REVIEW.slug: READING_REVIEW,
     CONSUMPTION_BY_PERIOD.slug: CONSUMPTION_BY_PERIOD,
     VERIFIED_UNBILLED.slug: VERIFIED_UNBILLED,
     PAYMENT_RECONCILIATION.slug: PAYMENT_RECONCILIATION,
