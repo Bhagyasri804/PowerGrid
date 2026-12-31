@@ -28,7 +28,12 @@
           <td class="text-end fw-semibold">{{ b.total_amount|money }}</td>
           <td class="text-end">{{ b.amount_paid|money }}</td>
           <td>{{ b.due_date }}</td>
-          <td><span class="pg-badge badge-soft-{{ b.status|status_badge }}">{{ b.status|title }}</span></td>
+          {% set badge_variant, badge_icon, badge_label = bill_status_badge(b.status) %}
+          <td>
+            <span class="pg-badge badge-soft-{{ badge_variant }} d-inline-flex align-items-center gap-1 text-nowrap">
+              <i class="bi {{ badge_icon }}" aria-hidden="true"></i>{{ badge_label }}
+            </span>
+          </td>
           <td class="text-end">
             <div class="btn-group btn-group-sm">
               <a href="{{ url_for('consumer.bill_detail', bill_id=b.id) }}" class="btn btn-light border">View</a>

@@ -911,6 +911,92 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertEqual(resp_single.status_code, 200)
         self.assertIn("No previous month data", resp_single.get_data(as_text=True))
 
+    def test_consumer_bill_status_badges(self):
+        from routes.consumer import _consumer_bill_status_badge
+
+        # Direct helper checks for all supported, empty, and unknown statuses
+        self.assertEqual(_consumer_bill_status_badge("paid"), ("success", "bi-check-circle-fill", "Paid"))
+        self.assertEqual(_consumer_bill_status_badge("PAID"), ("success", "bi-check-circle-fill", "Paid"))
+        self.assertEqual(_consumer_bill_status_badge("pending"), ("warning", "bi-hourglass-split", "Pending"))
+        self.assertEqual(_consumer_bill_status_badge("overdue"), ("danger", "bi-exclamation-octagon-fill", "Overdue"))
+        self.assertEqual(_consumer_bill_status_badge("cancelled"), ("secondary", "bi-x-circle-fill", "Cancelled"))
+        self.assertEqual(_consumer_bill_status_badge("partial"), ("info", "bi-pie-chart-fill", "Partial"))
+        self.assertEqual(_consumer_bill_status_badge("  mystery "), ("secondary", "bi-question-circle", "Mystery"))
+        self.assertEqual(_consumer_bill_status_badge(""), ("secondary", "bi-question-circle", "Unknown"))
+        self.assertEqual(_consumer_bill_status_badge(None), ("secondary", "bi-question-circle", "Unknown"))
+
+        # End-to-end rendered badges in /consumer/bills from real SQLite records
+        with self.app.app_context():
+            con = query_one(
+                """
+                SELECT con.id, c.id AS conn_id, c.tariff_id, m.id AS meter_id
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                JOIN connections c ON c.consumer_id = con.id
+                LEFT JOIN meters m ON m.connection_id = c.id
+                WHERE u.username = 'consumer1'
+                LIMIT 1
+                """
+            )
+            execute_db("DELETE FROM bills WHERE consumer_id = ?", (con["id"],))
+            execute_db("DELETE FROM meter_readings WHERE connection_id = ?", (con["conn_id"],))
+            for idx, (st, amt_paid) in enumerate(
+                [("paid", 500), ("pending", 0), ("overdue", 0), ("cancelled", 0), ("partial", 200)],
+                start=1,
+            ):
+                period = f"2026-0{idx}"
+                due = "2020-01-01" if st == "overdue" else "2099-12-31"
+                rid = execute_db(
+                    """
+                    INSERT INTO meter_readings (connection_id, meter_id, billing_period, reading_date, previous_reading, current_reading, consumption_units, status)
+                    VALUES (?, ?, ?, ?, 0, 100, 100, 'pending')
+                    """,
+                    (con["conn_id"], con["meter_id"], period, f"{period}-20"),
+                )
+                execute_db(
+                    """
+                    INSERT INTO bills (
+                        bill_number, connection_id, consumer_id, meter_reading_id, tariff_id,
+                        billing_period, issue_date, due_date, previous_reading, current_reading,
+                        units_consumed, energy_charge, fixed_charge, additional_charge,
+                        tax_amount, late_fee, total_amount, amount_paid, breakdown_json, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 100, 100, 400, 50, 0, 50, 0, 500, ?, '{}', ?)
+                    """,
+                    (
+                        f"PG-BADGE-{idx}", con["conn_id"], con["id"], rid, con["tariff_id"],
+                        period, f"{period}-21", due, amt_paid, st,
+                    ),
+                )
+
+        self.login("consumer1", "Consumer@123")
+        resp = self.client.get("/consumer/bills")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        self.assertIn("badge-soft-success", html)
+        self.assertIn("bi-check-circle-fill", html)
+        self.assertIn("Paid", html)
+        self.assertIn("badge-soft-warning", html)
+        self.assertIn("bi-hourglass-split", html)
+        self.assertIn("Pending", html)
+        self.assertIn("badge-soft-danger", html)
+        self.assertIn("bi-exclamation-octagon-fill", html)
+        self.assertIn("Overdue", html)
+        self.assertIn("badge-soft-secondary", html)
+        self.assertIn("bi-x-circle-fill", html)
+        self.assertIn("Cancelled", html)
+        self.assertIn("badge-soft-info", html)
+        self.assertIn("bi-pie-chart-fill", html)
+        self.assertIn("Partial", html)
+
+        # Pay button preserved for unpaid statuses, filter works, global status_badge filter untouched
+        self.assertIn("/pay", html)
+        resp_paid = self.client.get("/consumer/bills?status=paid")
+        self.assertEqual(resp_paid.status_code, 200)
+        self.assertIn("PG-BADGE-1", resp_paid.get_data(as_text=True))
+        self.assertNotIn("PG-BADGE-2", resp_paid.get_data(as_text=True))
+        self.assertEqual(self.app.jinja_env.filters["status_badge"]("cancelled"), "dark")
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")

@@ -34,6 +34,25 @@ from services.pdf_service import generate_bill_pdf
 consumer_bp = Blueprint("consumer", __name__, url_prefix="/consumer")
 
 
+CONSUMER_BILL_STATUS_BADGES = {
+    "paid": ("success", "bi-check-circle-fill"),
+    "pending": ("warning", "bi-hourglass-split"),
+    "overdue": ("danger", "bi-exclamation-octagon-fill"),
+    "partial": ("info", "bi-pie-chart-fill"),
+    "cancelled": ("secondary", "bi-x-circle-fill"),
+}
+
+
+def _consumer_bill_status_badge(status) -> tuple[str, str, str]:
+    """Return (badge_variant, icon_class, label) for a consumer bill status."""
+    raw = str(status or "").strip()
+    key = raw.lower()
+    if not key:
+        return ("secondary", "bi-question-circle", "Unknown")
+    variant, icon = CONSUMER_BILL_STATUS_BADGES.get(key, ("secondary", "bi-question-circle"))
+    return (variant, icon, raw.title())
+
+
 def _require_consumer():
     consumer = get_current_consumer()
     if not consumer:
@@ -248,7 +267,12 @@ def bills():
         """,
         tuple(params),
     )
-    return render_template("consumer/bills.html", bills=rows, status=status)
+    return render_template(
+        "consumer/bills.html",
+        bills=rows,
+        status=status,
+        bill_status_badge=_consumer_bill_status_badge,
+    )
 
 
 @consumer_bp.route("/bills/<int:bill_id>")
