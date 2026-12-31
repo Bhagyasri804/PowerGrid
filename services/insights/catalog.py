@@ -46,7 +46,10 @@ from services.insights.complaint_backlog import REPORT as COMPLAINT_BACKLOG
 
 from services.insights.complaint_resolution import REPORT as COMPLAINT_RESOLUTION
 
+from services.insights.technician_assignments import REPORT as TECHNICIAN_ASSIGNMENTS
+
 REPORTS = {
+    TECHNICIAN_ASSIGNMENTS.slug: TECHNICIAN_ASSIGNMENTS,
     COMPLAINT_RESOLUTION.slug: COMPLAINT_RESOLUTION,
     COMPLAINT_BACKLOG.slug: COMPLAINT_BACKLOG,
     READING_SOURCES.slug: READING_SOURCES,
