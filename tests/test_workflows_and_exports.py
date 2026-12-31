@@ -1,7 +1,8 @@
 """Tests for end-to-end payments, complaints, analytics, CSV export, and PDF download."""
 
+import re
 import unittest
-from database import query_one
+from database import execute_db, query_all, query_one
 from services.analytics_service import (
     chart_complaint_statuses,
     chart_connection_categories,
@@ -113,6 +114,133 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertIn("monthly_consumption", payload)
         self.assertIn("monthly_revenue", payload)
         self.assertIn("highest_consumption", payload)
+
+    def test_technician_work_order_sorting_and_isolation(self):
+        code_re = re.compile(r'<td class="fw-semibold">([^<]+)</td>')
+
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            tech2 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech2'"
+            )
+            # Insert deterministic work orders for tech1 and one for tech2 to verify sorting + isolation
+            execute_db(
+                """
+                INSERT INTO maintenance_records (request_code, technician_id, title, priority, status, created_at)
+                VALUES
+                    ('MNT-SORT-1', ?, 'Old Critical Pending', 'critical', 'Pending', '2026-01-01 09:00:00'),
+                    ('MNT-SORT-2', ?, 'Mid Low Completed', 'low', 'Completed', '2026-06-01 09:00:00'),
+                    ('MNT-SORT-3', ?, 'New High Assigned', 'high', 'Assigned', '2026-12-01 09:00:00'),
+                    ('MNT-OTHER-1', ?, 'Other Tech Task', 'critical', 'Pending', '2026-12-30 09:00:00')
+                """,
+                (tech1["id"], tech1["id"], tech1["id"], tech2["id"]),
+            )
+            expected_newest = [
+                r["request_code"] for r in query_all(
+                    "SELECT request_code FROM maintenance_records WHERE technician_id = ? ORDER BY created_at DESC, id DESC",
+                    (tech1["id"],),
+                )
+            ]
+            expected_oldest = [
+                r["request_code"] for r in query_all(
+                    "SELECT request_code FROM maintenance_records WHERE technician_id = ? ORDER BY created_at ASC, id ASC",
+                    (tech1["id"],),
+                )
+            ]
+            expected_priority = [
+                r["request_code"] for r in query_all(
+                    """
+                    SELECT request_code FROM maintenance_records
+                    WHERE technician_id = ?
+                    ORDER BY CASE priority WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END DESC,
+                             created_at DESC, id DESC
+                    """,
+                    (tech1["id"],),
+                )
+            ]
+            expected_status = [
+                r["request_code"] for r in query_all(
+                    """
+                    SELECT request_code FROM maintenance_records
+                    WHERE technician_id = ?
+                    ORDER BY CASE status WHEN 'Pending' THEN 1 WHEN 'Assigned' THEN 2 WHEN 'In Progress' THEN 3 WHEN 'Completed' THEN 4 WHEN 'Rejected' THEN 5 ELSE 6 END ASC,
+                             created_at DESC, id DESC
+                    """,
+                    (tech1["id"],),
+                )
+            ]
+            expected_pending_priority = [
+                r["request_code"] for r in query_all(
+                    """
+                    SELECT request_code FROM maintenance_records
+                    WHERE technician_id = ? AND status IN ('Pending', 'Assigned', 'In Progress')
+                    ORDER BY CASE priority WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END DESC,
+                             created_at DESC, id DESC
+                    """,
+                    (tech1["id"],),
+                )
+            ]
+
+        self.login("tech1", "Tech@123")
+
+        # Default (newest first)
+        resp_default = self.client.get("/technician/tasks")
+        self.assertEqual(resp_default.status_code, 200)
+        html_default = resp_default.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_default), expected_newest)
+        self.assertNotIn("MNT-OTHER-1", html_default)
+        self.assertIn('<option value="newest" selected>', html_default)
+
+        # Oldest first
+        resp_oldest = self.client.get("/technician/tasks?sort=oldest")
+        self.assertEqual(resp_oldest.status_code, 200)
+        html_oldest = resp_oldest.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_oldest), expected_oldest)
+        self.assertNotIn("MNT-OTHER-1", html_oldest)
+        self.assertIn('<option value="oldest" selected>', html_oldest)
+
+        # Priority (highest first)
+        resp_prio = self.client.get("/technician/tasks?sort=priority")
+        self.assertEqual(resp_prio.status_code, 200)
+        html_prio = resp_prio.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_prio), expected_priority)
+        self.assertNotIn("MNT-OTHER-1", html_prio)
+        self.assertIn('<option value="priority" selected>', html_prio)
+
+        # Status
+        resp_status = self.client.get("/technician/tasks?sort=status")
+        self.assertEqual(resp_status.status_code, 200)
+        html_status = resp_status.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_status), expected_status)
+        self.assertNotIn("MNT-OTHER-1", html_status)
+        self.assertIn('<option value="status" selected>', html_status)
+
+        # View filter + sort preserved
+        resp_view = self.client.get("/technician/tasks?view=pending&sort=priority")
+        self.assertEqual(resp_view.status_code, 200)
+        html_view = resp_view.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_view), expected_pending_priority)
+        self.assertIn('name="view" value="pending"', html_view)
+        self.assertIn('<option value="priority" selected>', html_view)
+
+        # Invalid sort safely falls back to newest
+        resp_invalid = self.client.get("/technician/tasks?sort=bad;DROP TABLE maintenance_records")
+        self.assertEqual(resp_invalid.status_code, 200)
+        html_invalid = resp_invalid.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_invalid), expected_newest)
+        self.assertIn('<option value="newest" selected>', html_invalid)
+
+        # Status filter + sort preserved
+        resp_filtered = self.client.get("/technician/tasks?status=Pending&sort=oldest")
+        self.assertEqual(resp_filtered.status_code, 200)
+        html_filtered = resp_filtered.get_data(as_text=True)
+        self.assertIn("MNT-SORT-1", html_filtered)
+        self.assertNotIn("MNT-SORT-2", html_filtered)
+        self.assertNotIn("MNT-SORT-3", html_filtered)
+        self.assertNotIn("MNT-OTHER-1", html_filtered)
+        self.assertIn('<option value="oldest" selected>', html_filtered)
 
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages

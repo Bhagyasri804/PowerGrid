@@ -18,6 +18,27 @@ from services.notification_service import create_notification, notify_admins
 
 technician_bp = Blueprint("technician", __name__, url_prefix="/technician")
 MAINT_STATUSES = ["Pending", "Assigned", "In Progress", "Completed", "Rejected"]
+TASK_SORT_OPTIONS = {
+    "newest": "m.created_at DESC, m.id DESC",
+    "oldest": "m.created_at ASC, m.id ASC",
+    "priority": (
+        "CASE m.priority "
+        "WHEN 'critical' THEN 4 "
+        "WHEN 'high' THEN 3 "
+        "WHEN 'medium' THEN 2 "
+        "WHEN 'low' THEN 1 "
+        "ELSE 0 END DESC, m.created_at DESC, m.id DESC"
+    ),
+    "status": (
+        "CASE m.status "
+        "WHEN 'Pending' THEN 1 "
+        "WHEN 'Assigned' THEN 2 "
+        "WHEN 'In Progress' THEN 3 "
+        "WHEN 'Completed' THEN 4 "
+        "WHEN 'Rejected' THEN 5 "
+        "ELSE 6 END ASC, m.created_at DESC, m.id DESC"
+    ),
+}
 
 
 def _authorized_connection_ids(tech) -> set[int]:
@@ -119,6 +140,10 @@ def tasks():
     tech = _require_tech()
     status_filter = request.args.get("status", "").strip()
     view_mode = request.args.get("view", "all").strip()
+    sort = request.args.get("sort", "newest").strip().lower()
+    if sort not in TASK_SORT_OPTIONS:
+        sort = "newest"
+    order_by_sql = TASK_SORT_OPTIONS[sort]
 
     clauses = ["m.technician_id = ?"]
     params = [tech["id"]]
@@ -141,7 +166,7 @@ def tasks():
         LEFT JOIN connections c ON c.id = m.connection_id
         LEFT JOIN meters mt ON mt.id = m.meter_id
         WHERE {where_sql}
-        ORDER BY m.scheduled_date ASC, m.created_at DESC
+        ORDER BY {order_by_sql}
         """,
         tuple(params),
     )
@@ -150,6 +175,7 @@ def tasks():
         tasks=rows,
         status_filter=status_filter,
         view_mode=view_mode,
+        sort=sort,
         statuses=MAINT_STATUSES,
     )
 
