@@ -20,7 +20,10 @@ from services.insights.bill_balances import REPORT as BILL_BALANCES
 
 from services.insights.bill_charge_components import REPORT as BILL_CHARGE_COMPONENTS
 
+from services.insights.monthly_costs import REPORT as MONTHLY_COSTS
+
 REPORTS = {
+    MONTHLY_COSTS.slug: MONTHLY_COSTS,
     BILL_CHARGE_COMPONENTS.slug: BILL_CHARGE_COMPONENTS,
     BILL_BALANCES.slug: BILL_BALANCES,
     CONSUMER_DIRECTORY_HEALTH.slug: CONSUMER_DIRECTORY_HEALTH,
