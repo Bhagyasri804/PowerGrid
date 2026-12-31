@@ -6,7 +6,10 @@ from services.insights.connection_load import REPORT as CONNECTION_LOAD
 
 from services.insights.meter_inventory import REPORT as METER_INVENTORY
 
+from services.insights.calibration_register import REPORT as CALIBRATION_REGISTER
+
 REPORTS = {
+    CALIBRATION_REGISTER.slug: CALIBRATION_REGISTER,
     METER_INVENTORY.slug: METER_INVENTORY,
     CONNECTION_LOAD.slug: CONNECTION_LOAD,
     ZONE_INVENTORY.slug: ZONE_INVENTORY,}
