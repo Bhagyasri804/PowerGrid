@@ -16,7 +16,10 @@ from services.insights.unmetered_connections import REPORT as UNMETERED_CONNECTI
 
 from services.insights.consumer_directory_health import REPORT as CONSUMER_DIRECTORY_HEALTH
 
+from services.insights.bill_balances import REPORT as BILL_BALANCES
+
 REPORTS = {
+    BILL_BALANCES.slug: BILL_BALANCES,
     CONSUMER_DIRECTORY_HEALTH.slug: CONSUMER_DIRECTORY_HEALTH,
     UNMETERED_CONNECTIONS.slug: UNMETERED_CONNECTIONS,
     TARIFF_REGISTRY.slug: TARIFF_REGISTRY,
