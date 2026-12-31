@@ -7,6 +7,11 @@
     <h1 class="pg-page-title">My Electricity Bills</h1>
     <p class="pg-page-subtitle">View current and previous bills, download PDFs, and make simulated online payments.</p>
   </div>
+  <a href="{{ url_for('consumer.export_bills_csv', q=search or None, status=status or None) }}"
+     id="downloadBillsCsvBtn"
+     class="btn btn-outline-navy btn-sm text-nowrap">
+    <i class="bi bi-download me-1" aria-hidden="true"></i>Download CSV
+  </a>
 </div>
 
 <div class="pg-card mb-3">

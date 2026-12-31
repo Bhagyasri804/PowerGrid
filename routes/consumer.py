@@ -1,9 +1,12 @@
 """Consumer Dashboard routes scoped strictly to the authenticated consumer's records."""
 
+import csv
+import io
 import json
 import secrets
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     flash,
@@ -243,18 +246,15 @@ def connection():
     return render_template("consumer/connection.html", connections=enriched, consumer=consumer)
 
 
-@consumer_bp.route("/bills")
-@roles_required("consumer")
-def bills():
-    refresh_overdue_bills()
-    consumer = _require_consumer()
+def _get_consumer_bills(consumer_id: int) -> tuple[list, str, str]:
+    """Fetch bills scoped strictly to consumer_id using active search/status filters."""
     search = request.args.get("q", "").strip()
     status = request.args.get("status", "").strip().lower()
     if status not in ("pending", "paid", "overdue", "partial"):
         status = ""
 
     clauses = ["b.consumer_id = ?"]
-    params = [consumer["id"]]
+    params = [consumer_id]
     if search:
         like = f"%{search.lower()}%"
         clauses.append(
@@ -273,7 +273,12 @@ def bills():
     where_sql = " AND ".join(clauses)
     rows = query_all(
         f"""
-        SELECT b.*, c.connection_number, t.name AS tariff_name
+        SELECT b.*, c.connection_number, t.name AS tariff_name,
+               (
+                   SELECT MAX(p.payment_date)
+                   FROM payments p
+                   WHERE p.bill_id = b.id AND p.consumer_id = b.consumer_id AND p.status = 'Paid'
+               ) AS payment_date
         FROM bills b
         JOIN connections c ON c.id = b.connection_id
         JOIN tariffs t ON t.id = b.tariff_id
@@ -282,12 +287,60 @@ def bills():
         """,
         tuple(params),
     )
+    return rows, search, status
+
+
+@consumer_bp.route("/bills")
+@roles_required("consumer")
+def bills():
+    refresh_overdue_bills()
+    consumer = _require_consumer()
+    rows, search, status = _get_consumer_bills(consumer["id"])
     return render_template(
         "consumer/bills.html",
         bills=rows,
         search=search,
         status=status,
         bill_status_badge=_consumer_bill_status_badge,
+    )
+
+
+@consumer_bp.route("/bills/export-csv")
+@roles_required("consumer")
+def export_bills_csv():
+    refresh_overdue_bills()
+    consumer = _require_consumer()
+    rows, _, status = _get_consumer_bills(consumer["id"])
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Bill ID",
+        "Bill Number",
+        "Billing Period",
+        "Units Consumed",
+        "Total Amount",
+        "Payment Status",
+        "Due Date",
+        "Payment Date",
+    ])
+    for r in rows:
+        writer.writerow([
+            r["id"],
+            r["bill_number"],
+            r["billing_period"],
+            f"{float(r['units_consumed'] or 0):.2f}",
+            f"{float(r['total_amount'] or 0):.2f}",
+            str(r["status"] or "").title(),
+            r["due_date"],
+            r["payment_date"][:16] if r["payment_date"] else "",
+        ])
+
+    filename = f"powergrid_bills_{consumer['consumer_code'].lower()}_{status or 'all'}.csv"
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
 
