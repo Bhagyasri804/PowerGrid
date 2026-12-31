@@ -50,7 +50,10 @@ from services.insights.technician_assignments import REPORT as TECHNICIAN_ASSIGN
 
 from services.insights.field_schedule import REPORT as FIELD_SCHEDULE
 
+from services.insights.field_completions import REPORT as FIELD_COMPLETIONS
+
 REPORTS = {
+    FIELD_COMPLETIONS.slug: FIELD_COMPLETIONS,
     FIELD_SCHEDULE.slug: FIELD_SCHEDULE,
     TECHNICIAN_ASSIGNMENTS.slug: TECHNICIAN_ASSIGNMENTS,
     COMPLAINT_RESOLUTION.slug: COMPLAINT_RESOLUTION,
