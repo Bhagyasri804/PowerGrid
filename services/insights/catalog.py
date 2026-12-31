@@ -48,7 +48,10 @@ from services.insights.complaint_resolution import REPORT as COMPLAINT_RESOLUTIO
 
 from services.insights.technician_assignments import REPORT as TECHNICIAN_ASSIGNMENTS
 
+from services.insights.field_schedule import REPORT as FIELD_SCHEDULE
+
 REPORTS = {
+    FIELD_SCHEDULE.slug: FIELD_SCHEDULE,
     TECHNICIAN_ASSIGNMENTS.slug: TECHNICIAN_ASSIGNMENTS,
     COMPLAINT_RESOLUTION.slug: COMPLAINT_RESOLUTION,
     COMPLAINT_BACKLOG.slug: COMPLAINT_BACKLOG,
