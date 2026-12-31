@@ -733,6 +733,90 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertEqual(card_value(dash_html, "taskCountPending"), 0)
         self.assertEqual(card_value(dash_html, "taskCountCompleted"), 1)
 
+    def test_technician_recent_maintenance_section(self):
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            tech2 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech2'"
+            )
+            consumer = query_one(
+                """
+                SELECT con.id, u.full_name
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                ORDER BY con.id ASC
+                LIMIT 1
+                """
+            )
+            execute_db("DELETE FROM maintenance_records")
+
+        # Empty state when technician has no maintenance records
+        self.login("tech1", "Tech@123")
+        resp_empty = self.client.get("/technician/dashboard")
+        self.assertEqual(resp_empty.status_code, 200)
+        html_empty = resp_empty.get_data(as_text=True)
+        self.assertIn('id="recentMaintenanceSection"', html_empty)
+        self.assertIn("No maintenance records yet", html_empty)
+        self.assertEqual(html_empty.count("data-recent-maintenance-row"), 0)
+
+        # Insert 6 records for tech1 and 1 newer record for tech2
+        with self.app.app_context():
+            for idx in range(1, 7):
+                execute_db(
+                    """
+                    INSERT INTO maintenance_records (
+                        request_code, technician_id, consumer_id, title,
+                        maintenance_type, status, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, 'meter_repair', ?, ?, ?)
+                    """,
+                    (
+                        f"MNT-REC-{idx}",
+                        tech1["id"],
+                        consumer["id"],
+                        f"Maintenance {idx}",
+                        "Completed" if idx % 2 == 0 else "In Progress",
+                        f"2026-0{idx}-01 10:00:00",
+                        f"2026-0{idx}-15 14:30:00",
+                    ),
+                )
+            execute_db(
+                """
+                INSERT INTO maintenance_records (
+                    request_code, technician_id, consumer_id, title,
+                    maintenance_type, status, created_at, updated_at
+                ) VALUES ('MNT-T2-LATEST', ?, ?, 'Other Tech Latest', 'line_fault', 'Pending', '2026-12-01 10:00:00', '2026-12-20 16:45:00')
+                """,
+                (tech2["id"], consumer["id"]),
+            )
+
+        resp = self.client.get("/technician/dashboard")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        section_match = re.search(r'id="recentMaintenanceSection".*?</table>', html, re.S)
+        self.assertIsNotNone(section_match)
+        section_html = section_match.group(0)
+
+        # Exactly latest 5 records for tech1, newest updated_at first, excluding oldest (MNT-REC-1) and tech2
+        self.assertEqual(section_html.count("data-recent-maintenance-row"), 5)
+        rendered_codes = re.findall(r">(MNT-REC-\d+)</a>", section_html)
+        self.assertEqual(
+            rendered_codes,
+            ["MNT-REC-6", "MNT-REC-5", "MNT-REC-4", "MNT-REC-3", "MNT-REC-2"],
+        )
+        self.assertNotIn("MNT-REC-1", section_html)
+        self.assertNotIn("MNT-T2-LATEST", section_html)
+        self.assertIn(consumer["full_name"], section_html)
+        self.assertIn("Meter Repair", section_html)
+        self.assertIn("2026-06-15 14:30", section_html)
+        self.assertIn("Completed", section_html)
+
+        # Existing dashboard sections remain intact
+        self.assertIn("Active Maintenance Assignments", html)
+        self.assertIn("Assigned Service Areas", html)
+        self.assertIn('id="technicianTaskSummary"', html)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
