@@ -613,6 +613,126 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertEqual(resp_t2.status_code, 200)
         self.assertEqual(code_re.findall(resp_t2.get_data(as_text=True)), ["MNT-T2-SECRET"])
 
+    def test_technician_inline_task_status_update_and_security(self):
+        def card_value(html, card_id):
+            m = re.search(rf'id="{card_id}".*?<div class="pg-kpi-value">(\d+)</div>', html, re.S)
+            self.assertIsNotNone(m, f"Missing counter card {card_id}")
+            return int(m.group(1))
+
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            tech2 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech2'"
+            )
+            execute_db("DELETE FROM maintenance_records")
+            task_id = execute_db(
+                """
+                INSERT INTO maintenance_records (
+                    request_code, technician_id, title, visit_notes, inspection_details,
+                    priority, status, created_at
+                ) VALUES ('MNT-UPD-1', ?, 'Breaker Check', 'Existing note', 'Existing details', 'high', 'Pending', '2026-09-01 09:00:00')
+                """,
+                (tech1["id"],),
+            )
+            other_task_id = execute_db(
+                """
+                INSERT INTO maintenance_records (request_code, technician_id, title, priority, status)
+                VALUES ('MNT-UPD-T2', ?, 'Other Tech Task', 'medium', 'Pending')
+                """,
+                (tech2["id"],),
+            )
+
+        self.login("tech1", "Tech@123")
+        token = self.get_csrf("/technician/tasks")
+
+        # 1 & 2. Update through every allowed status while preserving search, filter, sort, and notes
+        for new_status in ("Assigned", "In Progress", "Completed", "Rejected", "Pending"):
+            resp = self.client.post(
+                f"/technician/tasks/{task_id}",
+                data={
+                    "csrf_token": token,
+                    "return_to": "tasks",
+                    "status": new_status,
+                    "q": "MNT-UPD",
+                    "filter_status": new_status,
+                    "sort": "priority",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(resp.status_code, 302)
+            self.assertIn("/technician/tasks?", resp.headers["Location"])
+            self.assertIn("q=MNT-UPD", resp.headers["Location"])
+            self.assertIn(f"status={new_status.replace(' ', '+')}", resp.headers["Location"].replace("%20", "+"))
+            self.assertIn("sort=priority", resp.headers["Location"])
+
+            follow = self.client.get(resp.headers["Location"])
+            self.assertEqual(follow.status_code, 200)
+            html = follow.get_data(as_text=True)
+            self.assertIn(f"Task MNT-UPD-1 updated to {new_status}.", html)
+            self.assertIn('value="MNT-UPD"', html)
+            self.assertIn('<option value="priority" selected>', html)
+            self.assertIn(f">{new_status}</span>", html)
+
+            with self.app.app_context():
+                row = query_one(
+                    "SELECT status, visit_notes, inspection_details FROM maintenance_records WHERE id = ?",
+                    (task_id,),
+                )
+                self.assertEqual(row["status"], new_status)
+                self.assertEqual(row["visit_notes"], "Existing note")
+                self.assertEqual(row["inspection_details"], "Existing details")
+
+        # 3. Invalid status rejected and leaves DB unchanged
+        resp_invalid = self.client.post(
+            f"/technician/tasks/{task_id}",
+            data={
+                "csrf_token": token,
+                "return_to": "tasks",
+                "status": "InvalidStatus",
+                "q": "MNT-UPD",
+                "sort": "oldest",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_invalid.status_code, 200)
+        self.assertIn("Invalid maintenance status.", resp_invalid.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(
+                query_one("SELECT status FROM maintenance_records WHERE id = ?", (task_id,))["status"],
+                "Pending",
+            )
+
+        # 4. Unauthorized update to another technician's task rejected (403)
+        resp_unauth = self.client.post(
+            f"/technician/tasks/{other_task_id}",
+            data={"csrf_token": token, "return_to": "tasks", "status": "Completed"},
+        )
+        self.assertEqual(resp_unauth.status_code, 403)
+        with self.app.app_context():
+            self.assertEqual(
+                query_one("SELECT status FROM maintenance_records WHERE id = ?", (other_task_id,))["status"],
+                "Pending",
+            )
+
+        # 5. Nonexistent work order returns 404
+        resp_missing = self.client.post(
+            "/technician/tasks/999999",
+            data={"csrf_token": token, "return_to": "tasks", "status": "Completed"},
+        )
+        self.assertEqual(resp_missing.status_code, 404)
+
+        # 7. Dashboard Task Summary counters reflect updated status immediately
+        self.client.post(
+            f"/technician/tasks/{task_id}",
+            data={"csrf_token": token, "return_to": "tasks", "status": "Completed"},
+        )
+        dash_html = self.client.get("/technician/dashboard").get_data(as_text=True)
+        self.assertEqual(card_value(dash_html, "taskCountTotal"), 1)
+        self.assertEqual(card_value(dash_html, "taskCountPending"), 0)
+        self.assertEqual(card_value(dash_html, "taskCountCompleted"), 1)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
