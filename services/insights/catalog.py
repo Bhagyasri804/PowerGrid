@@ -30,7 +30,10 @@ from services.insights.payment_verification import REPORT as PAYMENT_VERIFICATIO
 
 from services.insights.payment_reconciliation import REPORT as PAYMENT_RECONCILIATION
 
+from services.insights.verified_unbilled import REPORT as VERIFIED_UNBILLED
+
 REPORTS = {
+    VERIFIED_UNBILLED.slug: VERIFIED_UNBILLED,
     PAYMENT_RECONCILIATION.slug: PAYMENT_RECONCILIATION,
     PAYMENT_VERIFICATION.slug: PAYMENT_VERIFICATION,
     PAYMENT_REGISTER.slug: PAYMENT_REGISTER,
