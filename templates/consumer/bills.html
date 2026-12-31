@@ -1,17 +1,43 @@
 {% extends "base.html" %}
 {% block title %}My Electricity Bills{% endblock %}
 {% block content %}
+{% set clear_search_url = url_for('consumer.bills', status=status or None) %}
 <div class="pg-page-header">
   <div>
     <h1 class="pg-page-title">My Electricity Bills</h1>
     <p class="pg-page-subtitle">View current and previous bills, download PDFs, and make simulated online payments.</p>
   </div>
-  <form method="get" class="d-flex gap-2">
-    <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
-      <option value="">All Status</option>
-      {% for st in ['pending','overdue','partial','paid'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
-    </select>
-  </form>
+</div>
+
+<div class="pg-card mb-3">
+  <div class="pg-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label for="billSearch" class="form-label small fw-semibold mb-1">Search Bills</label>
+        <div class="input-group input-group-sm">
+          <input id="billSearch" type="search" class="form-control" name="q" value="{{ search }}" placeholder="Billing period (e.g. 2026-12), bill ID/number, or status...">
+          {% if search %}
+            <a href="{{ clear_search_url }}" id="clearBillSearch" class="btn btn-outline-secondary" title="Clear Search" aria-label="Clear Search">
+              <i class="bi bi-x-lg" aria-hidden="true"></i> Clear
+            </a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label for="billStatusFilter" class="form-label small fw-semibold mb-1">Status</label>
+        <select id="billStatusFilter" class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+          <option value="" {% if not status %}selected{% endif %}>All Status</option>
+          {% for st in ['pending','overdue','partial','paid'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-1">
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
+        {% if search or status %}
+          <a href="{{ url_for('consumer.bills') }}" class="btn btn-light border btn-sm">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
 </div>
 
 <div class="pg-card">
@@ -45,7 +71,30 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="9"><div class="pg-empty-state"><i class="bi bi-receipt"></i>No bills found.</div></td></tr>
+        <tr>
+          <td colspan="9">
+            <div class="pg-empty-state">
+              <i class="bi bi-receipt"></i>
+              {% if search or status %}
+                <div class="fw-semibold text-dark mb-1">No matching bills found</div>
+                <div class="small mb-2">
+                  {% if search %}
+                    No bills matched "<strong>{{ search }}</strong>"{% if status %} with status <strong>{{ status|title }}</strong>{% endif %}.
+                    Try searching by billing period, bill ID/number, or payment status.
+                  {% else %}
+                    No bills match the selected status filter.
+                  {% endif %}
+                </div>
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                  {% if search %}<a href="{{ clear_search_url }}" class="btn btn-light border btn-sm">Clear Search</a>{% endif %}
+                  {% if status %}<a href="{{ url_for('consumer.bills', q=search or None) }}" class="btn btn-light border btn-sm">Show All Statuses</a>{% endif %}
+                </div>
+              {% else %}
+                No bills found.
+              {% endif %}
+            </div>
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
