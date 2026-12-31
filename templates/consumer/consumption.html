@@ -8,9 +8,47 @@
   </div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Total Recorded Usage</div><div class="pg-kpi-value">{{ "%.2f"|format(total_units) }} kWh</div></div><div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-lightning-charge-fill"></i></div></div></div>
-  <div class="col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Average Monthly Usage</div><div class="pg-kpi-value">{{ "%.2f"|format(avg_monthly) }} kWh</div></div><div class="pg-kpi-icon pg-icon-green"><i class="bi bi-graph-up-arrow"></i></div></div></div>
+<div class="row g-3 mb-4" id="consumptionSummaryCards">
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card" id="summaryTotalUsage">
+      <div>
+        <div class="pg-kpi-label">Total Recorded Usage</div>
+        <div class="pg-kpi-value">{{ "%.2f"|format(total_units) }} kWh</div>
+        <div class="pg-kpi-sub">{% if rows %}{{ rows|length }} recorded month{{ 's' if rows|length != 1 else '' }}{% else %}No readings yet{% endif %}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card" id="summaryAverageUsage">
+      <div>
+        <div class="pg-kpi-label">Average Monthly Usage</div>
+        <div class="pg-kpi-value">{{ "%.2f"|format(avg_monthly) }} kWh</div>
+        <div class="pg-kpi-sub">{% if rows %}Across all periods{% else %}No readings yet{% endif %}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-green"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card" id="summaryHighestUsage">
+      <div>
+        <div class="pg-kpi-label">Highest Monthly Usage</div>
+        <div class="pg-kpi-value">{{ "%.2f"|format(highest_monthly) }} kWh</div>
+        <div class="pg-kpi-sub">{% if highest_period %}Period: {{ highest_period }}{% else %}No readings yet{% endif %}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-red"><i class="bi bi-arrow-up-circle-fill" aria-hidden="true"></i></div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="pg-kpi-card" id="summaryLowestUsage">
+      <div>
+        <div class="pg-kpi-label">Lowest Monthly Usage</div>
+        <div class="pg-kpi-value">{{ "%.2f"|format(lowest_monthly) }} kWh</div>
+        <div class="pg-kpi-sub">{% if lowest_period %}Period: {{ lowest_period }}{% else %}No readings yet{% endif %}</div>
+      </div>
+      <div class="pg-kpi-icon pg-icon-cyan"><i class="bi bi-arrow-down-circle-fill" aria-hidden="true"></i></div>
+    </div>
+  </div>
 </div>
 
 <div class="pg-card mb-4">

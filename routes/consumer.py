@@ -487,6 +487,12 @@ def consumption():
     )
     total_units = sum(float(r["total_units"] or 0) for r in rows)
     avg_monthly = round(total_units / len(rows), 2) if rows else 0.0
+    highest_row = max(rows, key=lambda r: float(r["total_units"] or 0)) if rows else None
+    lowest_row = min(rows, key=lambda r: float(r["total_units"] or 0)) if rows else None
+    highest_monthly = round(float(highest_row["total_units"] or 0), 2) if highest_row else 0.0
+    lowest_monthly = round(float(lowest_row["total_units"] or 0), 2) if lowest_row else 0.0
+    highest_period = highest_row["billing_period"] if highest_row else None
+    lowest_period = lowest_row["billing_period"] if lowest_row else None
     return render_template(
         "consumer/consumption.html",
         consumption_chart=consumption_chart,
@@ -494,6 +500,10 @@ def consumption():
         sort=sort,
         total_units=round(total_units, 2),
         avg_monthly=avg_monthly,
+        highest_monthly=highest_monthly,
+        lowest_monthly=lowest_monthly,
+        highest_period=highest_period,
+        lowest_period=lowest_period,
     )
 
 
