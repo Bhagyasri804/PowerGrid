@@ -1,6 +1,9 @@
 """Explicit report inventory, extended as individual dashboards are added."""
 
-REPORTS = {}
+from services.insights.zone_inventory import REPORT as ZONE_INVENTORY
+
+REPORTS = {
+    ZONE_INVENTORY.slug: ZONE_INVENTORY,}
 
 
 def available_reports(role):
