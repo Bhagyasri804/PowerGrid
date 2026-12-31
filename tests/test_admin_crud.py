@@ -330,6 +330,63 @@ class TestAdminCRUD(PowerGridTestCase):
         # Ensure global status_badge filter for other dashboards still maps inactive -> secondary
         self.assertEqual(self.app.jinja_env.filters["status_badge"]("inactive"), "secondary")
 
+    def test_copy_consumer_details_button_and_escaping(self):
+        self.login("admin", "Admin@123")
+        with self.app.app_context():
+            from database import execute_db, query_one
+            target = query_one(
+                """
+                SELECT con.id, con.consumer_code, con.status, u.full_name, u.email, u.phone,
+                       u.password_hash, con.id_proof_number
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                ORDER BY con.id ASC
+                LIMIT 1
+                """
+            )
+            # Test proper HTML escaping of special characters in consumer name
+            special_name = 'Asha <Admin> & "Test"'
+            execute_db(
+                "UPDATE users SET full_name = ? WHERE id = (SELECT user_id FROM consumers WHERE id = ?)",
+                (special_name, target["id"]),
+            )
+
+        resp = self.client.get("/admin/consumers?sort=name_asc&q=" + target["consumer_code"])
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Button metadata & exact SQLite values (properly escaped)
+        self.assertIn("copy-consumer-btn", html)
+        self.assertIn('title="Copy Consumer Details"', html)
+        self.assertIn('data-consumer-name="Asha &lt;Admin&gt; &amp; &#34;Test&#34;"', html)
+        self.assertNotIn('data-consumer-name="Asha <Admin>', html)
+        self.assertIn(f'data-consumer-id="{target["id"]}"', html)
+        self.assertIn(f'data-consumer-code="{target["consumer_code"]}"', html)
+        self.assertIn(f'data-consumer-email="{target["email"]}"', html)
+        self.assertIn(f'data-consumer-phone="{target["phone"] or "N/A"}"', html)
+        self.assertIn(f'data-consumer-status="{target["status"].title()}"', html)
+
+        # Must not expose sensitive fields in rendered copy button HTML
+        self.assertNotIn(target["password_hash"], html)
+        if target["id_proof_number"]:
+            self.assertNotIn(target["id_proof_number"], html)
+
+        # Clipboard API integration and toast feedback elements present
+        self.assertIn('id="copyConsumerToast"', html)
+        self.assertIn("navigator.clipboard.writeText(details)", html)
+        self.assertIn("Consumer details copied to clipboard.", html)
+        self.assertIn("Failed to copy consumer details.", html)
+
+        # Existing features preserved on the same page
+        self.assertIn('aria-sort="ascending"', html)
+        self.assertIn("Matching: 1", html)
+        self.assertIn("badge-soft-success", html)
+
+        # Copy button also renders on page 2 unfiltered
+        resp_p2 = self.client.get("/admin/consumers?page=2")
+        self.assertEqual(resp_p2.status_code, 200)
+        self.assertIn("copy-consumer-btn", resp_p2.get_data(as_text=True))
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():

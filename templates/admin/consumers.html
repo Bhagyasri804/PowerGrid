@@ -97,17 +97,35 @@
       </thead>
       <tbody>
         {% for c in pagination.items %}
+        {% set badge_variant, badge_icon, badge_label = consumer_status_badge(c.status) %}
         <tr>
           <td><a href="{{ url_for('admin.consumer_detail', consumer_id=c.id) }}" class="fw-semibold">{{ c.consumer_code }}</a></td>
           <td>
-            <div class="fw-semibold">{{ c.full_name }}</div>
-            <div class="text-muted small">{{ c.email }}</div>
+            <div class="d-flex align-items-center gap-2">
+              <div>
+                <div class="fw-semibold">{{ c.full_name }}</div>
+                <div class="text-muted small">{{ c.email }}</div>
+              </div>
+              <button type="button"
+                      class="btn btn-light border btn-sm py-0 px-1 text-muted ms-auto flex-shrink-0 copy-consumer-btn"
+                      title="Copy Consumer Details"
+                      aria-label="Copy Consumer Details for {{ c.full_name }}"
+                      data-bs-toggle="tooltip"
+                      data-bs-title="Copy Consumer Details"
+                      data-consumer-name="{{ c.full_name }}"
+                      data-consumer-id="{{ c.id }}"
+                      data-consumer-code="{{ c.consumer_code }}"
+                      data-consumer-email="{{ c.email }}"
+                      data-consumer-phone="{{ c.phone or 'N/A' }}"
+                      data-consumer-status="{{ badge_label }}">
+                <i class="bi bi-clipboard" aria-hidden="true"></i>
+              </button>
+            </div>
           </td>
           <td>{{ c.connection_category|title }}</td>
           <td>{{ c.service_area }}</td>
           <td><span class="pg-badge badge-soft-primary">{{ c.connection_count }}</span></td>
           <td>{{ c.billing_officer_name or 'Unassigned' }}</td>
-          {% set badge_variant, badge_icon, badge_label = consumer_status_badge(c.status) %}
           <td>
             <span class="pg-badge badge-soft-{{ badge_variant }} d-inline-flex align-items-center gap-1 text-nowrap">
               <i class="bi {{ badge_icon }}" aria-hidden="true"></i>{{ badge_label }}
@@ -154,4 +172,76 @@
   </div>
   <div class="px-3 pb-3">{{ render_pagination(pagination, 'admin.consumers') }}</div>
 </div>
+
+<!-- Toast notification for copy feedback -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3 no-print" style="z-index: 1080;">
+  <div id="copyConsumerToast" class="toast align-items-center border-0 shadow" role="status" aria-live="polite" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body d-flex align-items-center gap-2">
+        <i id="copyConsumerToastIcon" class="bi" aria-hidden="true"></i>
+        <span id="copyConsumerToastBody"></span>
+      </div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const toastEl = document.getElementById("copyConsumerToast");
+  const toastBodyEl = document.getElementById("copyConsumerToastBody");
+  const toastIconEl = document.getElementById("copyConsumerToastIcon");
+  const toastInstance = toastEl && typeof bootstrap !== "undefined" && bootstrap.Toast
+    ? bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3000 })
+    : null;
+
+  function showCopyToast(message, isError) {
+    if (!toastEl || !toastBodyEl || !toastIconEl || !toastInstance) {
+      return;
+    }
+    toastEl.classList.remove("text-bg-success", "text-bg-danger");
+    toastEl.classList.add(isError ? "text-bg-danger" : "text-bg-success");
+    toastIconEl.className = isError ? "bi bi-exclamation-octagon-fill" : "bi bi-check-circle-fill";
+    toastBodyEl.textContent = message;
+    toastInstance.show();
+  }
+
+  document.querySelectorAll(".copy-consumer-btn").forEach(function (btn) {
+    if (typeof bootstrap !== "undefined" && bootstrap.Tooltip) {
+      bootstrap.Tooltip.getOrCreateInstance(btn);
+    }
+
+    btn.addEventListener("click", function () {
+      const details = [
+        "Consumer Name: " + (btn.dataset.consumerName || "N/A"),
+        "Consumer ID: " + (btn.dataset.consumerId || "N/A"),
+        "Consumer Code: " + (btn.dataset.consumerCode || "N/A"),
+        "Email Address: " + (btn.dataset.consumerEmail || "N/A"),
+        "Phone Number: " + (btn.dataset.consumerPhone || "N/A"),
+        "Consumer Status: " + (btn.dataset.consumerStatus || "Unknown"),
+      ].join("\n");
+
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+        showCopyToast("Clipboard access is unavailable in this browser context. Please allow clipboard permissions or use HTTPS/localhost.", true);
+        return;
+      }
+
+      navigator.clipboard.writeText(details).then(function () {
+        const icon = btn.querySelector("i");
+        if (icon) {
+          icon.className = "bi bi-clipboard-check text-success";
+          setTimeout(function () {
+            icon.className = "bi bi-clipboard";
+          }, 2000);
+        }
+        showCopyToast("Consumer details copied to clipboard.", false);
+      }).catch(function () {
+        showCopyToast("Failed to copy consumer details. Please check your browser clipboard permissions and try again.", true);
+      });
+    });
+  });
+});
+</script>
 {% endblock %}
