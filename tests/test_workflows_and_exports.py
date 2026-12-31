@@ -1054,6 +1054,77 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         # Isolation: consumer1 still cannot open consumer2's bill directly
         self.assertEqual(self.client.get(f"/consumer/bills/{con2_bill['id']}").status_code, 403)
 
+    def test_consumer_consumption_sorting(self):
+        period_re = re.compile(r'<tr><td class="fw-semibold">(\d{4}-\d{2})</td>')
+
+        with self.app.app_context():
+            con = query_one(
+                """
+                SELECT con.id, c.id AS conn_id, m.id AS meter_id
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                JOIN connections c ON c.consumer_id = con.id
+                LEFT JOIN meters m ON m.connection_id = c.id
+                WHERE u.username = 'consumer1'
+                LIMIT 1
+                """
+            )
+            execute_db("DELETE FROM bills WHERE connection_id = ?", (con["conn_id"],))
+            execute_db("DELETE FROM meter_readings WHERE connection_id = ?", (con["conn_id"],))
+            execute_db(
+                """
+                INSERT INTO meter_readings (connection_id, meter_id, billing_period, reading_date, previous_reading, current_reading, consumption_units, status)
+                VALUES
+                    (?, ?, '2026-01', '2026-01-28', 0, 200, 200, 'verified'),
+                    (?, ?, '2026-02', '2026-02-28', 200, 280, 80, 'verified'),
+                    (?, ?, '2026-03', '2026-03-28', 280, 630, 350, 'verified')
+                """,
+                (con["conn_id"], con["meter_id"], con["conn_id"], con["meter_id"], con["conn_id"], con["meter_id"]),
+            )
+
+        self.login("consumer1", "Consumer@123")
+
+        # Default: Billing Period descending
+        resp_default = self.client.get("/consumer/consumption")
+        self.assertEqual(resp_default.status_code, 200)
+        html_default = resp_default.get_data(as_text=True)
+        self.assertEqual(period_re.findall(html_default), ["2026-03", "2026-02", "2026-01"])
+        self.assertIn('<option value="period_desc" selected>', html_default)
+
+        # Billing Period ascending
+        resp_pasc = self.client.get("/consumer/consumption?sort=period_asc")
+        self.assertEqual(resp_pasc.status_code, 200)
+        html_pasc = resp_pasc.get_data(as_text=True)
+        self.assertEqual(period_re.findall(html_pasc), ["2026-01", "2026-02", "2026-03"])
+        self.assertIn('<option value="period_asc" selected>', html_pasc)
+        self.assertIn('aria-sort="ascending"', html_pasc)
+
+        # Units consumed descending (350, 200, 80)
+        resp_udesc = self.client.get("/consumer/consumption?sort=units_desc")
+        self.assertEqual(resp_udesc.status_code, 200)
+        html_udesc = resp_udesc.get_data(as_text=True)
+        self.assertEqual(period_re.findall(html_udesc), ["2026-03", "2026-01", "2026-02"])
+        self.assertIn('<option value="units_desc" selected>', html_udesc)
+
+        # Units consumed ascending (80, 200, 350)
+        resp_uasc = self.client.get("/consumer/consumption?sort=units_asc")
+        self.assertEqual(resp_uasc.status_code, 200)
+        html_uasc = resp_uasc.get_data(as_text=True)
+        self.assertEqual(period_re.findall(html_uasc), ["2026-02", "2026-01", "2026-03"])
+        self.assertIn('<option value="units_asc" selected>', html_uasc)
+
+        # Invalid sort safely falls back to period_desc
+        resp_invalid = self.client.get("/consumer/consumption?sort=invalid;DROP TABLE meter_readings")
+        self.assertEqual(resp_invalid.status_code, 200)
+        html_invalid = resp_invalid.get_data(as_text=True)
+        self.assertEqual(period_re.findall(html_invalid), ["2026-03", "2026-02", "2026-01"])
+        self.assertIn('<option value="period_desc" selected>', html_invalid)
+
+        # Totals and chart remain intact
+        self.assertIn("630.00 kWh", html_default)
+        self.assertIn("210.00 kWh", html_default)
+        self.assertIn('id="consChart"', html_default)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")

@@ -437,13 +437,26 @@ def readings():
     return render_template("consumer/readings.html", readings=rows)
 
 
+CONSUMPTION_SORT_OPTIONS = {
+    "period_desc": "mr.billing_period DESC",
+    "period_asc": "mr.billing_period ASC",
+    "units_desc": "total_units DESC, mr.billing_period DESC",
+    "units_asc": "total_units ASC, mr.billing_period DESC",
+}
+
+
 @consumer_bp.route("/consumption")
 @roles_required("consumer")
 def consumption():
     consumer = _require_consumer()
+    sort = request.args.get("sort", "period_desc").strip().lower()
+    if sort not in CONSUMPTION_SORT_OPTIONS:
+        sort = "period_desc"
+    order_by_sql = CONSUMPTION_SORT_OPTIONS[sort]
+
     consumption_chart = chart_monthly_consumption(consumer_id=consumer["id"])
     rows = query_all(
-        """
+        f"""
         SELECT mr.billing_period,
                ROUND(SUM(mr.consumption_units), 2) AS total_units,
                ROUND(AVG(mr.consumption_units), 2) AS avg_units,
@@ -452,7 +465,7 @@ def consumption():
         JOIN connections c ON c.id = mr.connection_id
         WHERE c.consumer_id = ?
         GROUP BY mr.billing_period
-        ORDER BY mr.billing_period DESC
+        ORDER BY {order_by_sql}
         """,
         (consumer["id"],),
     )
@@ -462,6 +475,7 @@ def consumption():
         "consumer/consumption.html",
         consumption_chart=consumption_chart,
         rows=rows,
+        sort=sort,
         total_units=round(total_units, 2),
         avg_monthly=avg_monthly,
     )
