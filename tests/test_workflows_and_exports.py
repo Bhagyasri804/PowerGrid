@@ -1408,6 +1408,99 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertEqual(csv_empty.status_code, 200)
         self.assertEqual(len(list(csv.reader(io.StringIO(csv_empty.get_data(as_text=True))))), 1)
 
+    def test_billing_invoice_number_sorting_and_invalid_sort(self):
+        bill_re = re.compile(r'<a href="/billing/bills/\d+" class="fw-semibold">([^<]+)</a>')
+
+        with self.app.app_context():
+            officer = query_one("SELECT id FROM users WHERE username = 'billing1'")
+            expected_default = [
+                r["bill_number"]
+                for r in query_all(
+                    """
+                    SELECT b.bill_number FROM bills b
+                    JOIN consumers con ON con.id = b.consumer_id
+                    WHERE con.assigned_billing_officer_id = ?
+                    ORDER BY b.billing_period DESC, b.created_at DESC
+                    LIMIT 10
+                    """,
+                    (officer["id"],),
+                )
+            ]
+            expected_asc = [
+                r["bill_number"]
+                for r in query_all(
+                    """
+                    SELECT b.bill_number FROM bills b
+                    JOIN consumers con ON con.id = b.consumer_id
+                    WHERE con.assigned_billing_officer_id = ?
+                    ORDER BY b.bill_number COLLATE NOCASE ASC, b.id ASC
+                    LIMIT 10
+                    """,
+                    (officer["id"],),
+                )
+            ]
+            expected_desc = [
+                r["bill_number"]
+                for r in query_all(
+                    """
+                    SELECT b.bill_number FROM bills b
+                    JOIN consumers con ON con.id = b.consumer_id
+                    WHERE con.assigned_billing_officer_id = ?
+                    ORDER BY b.bill_number COLLATE NOCASE DESC, b.id DESC
+                    LIMIT 10
+                    """,
+                    (officer["id"],),
+                )
+            ]
+            expected_paid_asc = [
+                r["bill_number"]
+                for r in query_all(
+                    """
+                    SELECT b.bill_number FROM bills b
+                    JOIN consumers con ON con.id = b.consumer_id
+                    WHERE con.assigned_billing_officer_id = ? AND b.status = 'paid'
+                    ORDER BY b.bill_number COLLATE NOCASE ASC, b.id ASC
+                    LIMIT 10
+                    """,
+                    (officer["id"],),
+                )
+            ]
+
+        self.login("billing1", "Billing@123")
+
+        # Ascending
+        resp_asc = self.client.get("/billing/bills?sort=bill_asc")
+        self.assertEqual(resp_asc.status_code, 200)
+        html_asc = resp_asc.get_data(as_text=True)
+        self.assertEqual(bill_re.findall(html_asc), expected_asc)
+        self.assertIn('aria-sort="ascending"', html_asc)
+        self.assertIn('<option value="bill_asc" selected>', html_asc)
+        self.assertIn("sort=bill_asc", html_asc)
+
+        # Descending
+        resp_desc = self.client.get("/billing/bills?sort=bill_desc")
+        self.assertEqual(resp_desc.status_code, 200)
+        html_desc = resp_desc.get_data(as_text=True)
+        self.assertEqual(bill_re.findall(html_desc), expected_desc)
+        self.assertIn('aria-sort="descending"', html_desc)
+        self.assertIn('<option value="bill_desc" selected>', html_desc)
+
+        # Preserves search and status filters alongside sorting
+        resp_combo = self.client.get("/billing/bills?q=PG-BILL&status=paid&sort=bill_asc")
+        self.assertEqual(resp_combo.status_code, 200)
+        html_combo = resp_combo.get_data(as_text=True)
+        self.assertEqual(bill_re.findall(html_combo), expected_paid_asc)
+        self.assertIn("q=PG-BILL", html_combo)
+        self.assertIn("status=paid", html_combo)
+        self.assertIn("sort=bill_desc", html_combo)
+
+        # Invalid sort value safely falls back to default ordering
+        resp_invalid = self.client.get("/billing/bills?sort=bad;DROP TABLE bills")
+        self.assertEqual(resp_invalid.status_code, 200)
+        html_invalid = resp_invalid.get_data(as_text=True)
+        self.assertEqual(bill_re.findall(html_invalid), expected_default)
+        self.assertIn('aria-sort="none"', html_invalid)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")

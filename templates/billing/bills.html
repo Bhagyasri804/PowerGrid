@@ -16,17 +16,24 @@
 <div class="pg-card mb-3">
   <div class="pg-card-body py-3">
     <form method="get" class="row g-2">
-      <div class="col-md-4"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search bill no, consumer, code..."></div>
-      <div class="col-md-3">
+      <div class="col-md-3"><input type="text" class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Search bill no, consumer, code..."></div>
+      <div class="col-md-2">
         <select class="form-select form-select-sm" name="period">
           <option value="">All Periods</option>
           {% for p in periods %}<option value="{{ p }}" {% if period == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-md-3">
+      <div class="col-md-2">
         <select class="form-select form-select-sm" name="status">
           <option value="">All Status</option>
           {% for st in ['pending','overdue','partial','paid'] %}<option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select id="billingSortSelect" class="form-select form-select-sm" name="sort" aria-label="Sort invoices by bill number">
+          <option value="" {% if not sort %}selected{% endif %}>Default (Latest Period)</option>
+          <option value="bill_asc" {% if sort == 'bill_asc' %}selected{% endif %}>Bill No (Ascending)</option>
+          <option value="bill_desc" {% if sort == 'bill_desc' %}selected{% endif %}>Bill No (Descending)</option>
         </select>
       </div>
       <div class="col-md-2 d-flex gap-1">
@@ -40,7 +47,26 @@
 <div class="pg-card">
   <div class="table-responsive">
     <table class="table pg-table mb-0">
-      <thead><tr><th>Bill No</th><th>Consumer</th><th>Period</th><th class="text-end">Units</th><th class="text-end">Late Fee</th><th class="text-end">Total</th><th class="text-end">Paid</th><th>Due</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <thead>
+        {% set next_bill_sort = 'bill_desc' if sort == 'bill_asc' else 'bill_asc' %}
+        <tr>
+          <th aria-sort="{{ 'ascending' if sort == 'bill_asc' else ('descending' if sort == 'bill_desc' else 'none') }}">
+            <a href="{{ url_for('billing.bills', q=search or None, period=period or None, status=status or None, sort=next_bill_sort) }}"
+               class="text-decoration-none text-reset d-inline-flex align-items-center gap-1"
+               title="Sort by invoice number ({{ 'descending' if sort == 'bill_asc' else 'ascending' }})">
+              Bill No
+              {% if sort == 'bill_asc' %}
+                <i class="bi bi-sort-alpha-down text-primary" aria-hidden="true"></i>
+              {% elif sort == 'bill_desc' %}
+                <i class="bi bi-sort-alpha-up-alt text-primary" aria-hidden="true"></i>
+              {% else %}
+                <i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+              {% endif %}
+            </a>
+          </th>
+          <th>Consumer</th><th>Period</th><th class="text-end">Units</th><th class="text-end">Late Fee</th><th class="text-end">Total</th><th class="text-end">Paid</th><th>Due</th><th>Status</th><th class="text-end">Actions</th>
+        </tr>
+      </thead>
       <tbody>
         {% for b in pagination.items %}
         <tr>

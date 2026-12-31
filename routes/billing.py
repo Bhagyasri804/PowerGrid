@@ -291,6 +291,12 @@ def generate_bill():
     )
 
 
+BILL_SORT_OPTIONS = {
+    "bill_asc": "b.bill_number COLLATE NOCASE ASC, b.id ASC",
+    "bill_desc": "b.bill_number COLLATE NOCASE DESC, b.id DESC",
+}
+
+
 @billing_bp.route("/bills")
 @roles_required("billing_officer")
 def bills():
@@ -299,6 +305,10 @@ def bills():
     search = request.args.get("q", "").strip()
     period = request.args.get("period", "").strip()
     status = request.args.get("status", "").strip()
+    sort = request.args.get("sort", "").strip().lower()
+    if sort not in BILL_SORT_OPTIONS:
+        sort = ""
+    order_by_sql = BILL_SORT_OPTIONS.get(sort, "b.billing_period DESC, b.created_at DESC")
     page = request.args.get("page", 1, type=int)
 
     clauses = ["con.assigned_billing_officer_id = ?"]
@@ -323,7 +333,7 @@ def bills():
             JOIN users u ON u.id = con.user_id
             JOIN connections c ON c.id = b.connection_id
             WHERE {where_sql}
-            ORDER BY b.billing_period DESC, b.created_at DESC
+            ORDER BY {order_by_sql}
         """,
         count_sql=f"""
             SELECT COUNT(*) FROM bills b
@@ -350,6 +360,7 @@ def bills():
         search=search,
         period=period,
         status=status,
+        sort=sort,
         periods=[p["billing_period"] for p in periods],
     )
 
