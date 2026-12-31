@@ -36,7 +36,10 @@ from services.insights.consumption_by_period import REPORT as CONSUMPTION_BY_PER
 
 from services.insights.reading_review import REPORT as READING_REVIEW
 
+from services.insights.reading_anomalies import REPORT as READING_ANOMALIES
+
 REPORTS = {
+    READING_ANOMALIES.slug: READING_ANOMALIES,
     READING_REVIEW.slug: READING_REVIEW,
     CONSUMPTION_BY_PERIOD.slug: CONSUMPTION_BY_PERIOD,
     VERIFIED_UNBILLED.slug: VERIFIED_UNBILLED,
