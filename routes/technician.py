@@ -96,6 +96,7 @@ def dashboard():
         """
         SELECT COUNT(*) AS total,
                SUM(CASE WHEN status IN ('Pending', 'Assigned', 'In Progress') THEN 1 ELSE 0 END) AS pending_tasks,
+               SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_only_tasks,
                SUM(CASE WHEN status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress_tasks,
                SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed_tasks,
                SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) AS rejected_tasks

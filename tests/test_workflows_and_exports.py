@@ -294,6 +294,99 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         # Ensure global status_badge filter remains untouched for other dashboards
         self.assertEqual(self.app.jinja_env.filters["status_badge"]("medium"), "info")
 
+    def test_technician_task_counter_isolation_and_links(self):
+        code_re = re.compile(r'<td class="fw-semibold">([^<]+)</td>')
+
+        def card_value(html, card_id):
+            m = re.search(rf'id="{card_id}".*?<div class="pg-kpi-value">(\d+)</div>', html, re.S)
+            self.assertIsNotNone(m, f"Missing counter card {card_id}")
+            return int(m.group(1))
+
+        def card_href(html, card_id):
+            m = re.search(rf'href="([^"]+)"[^>]*id="{card_id}"', html)
+            self.assertIsNotNone(m, f"Missing href on card {card_id}")
+            return m.group(1)
+
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            tech2 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech2'"
+            )
+            # Clear seeded tasks and insert exact per-technician records across all statuses
+            execute_db("DELETE FROM maintenance_records")
+            execute_db(
+                """
+                INSERT INTO maintenance_records (request_code, technician_id, title, priority, status)
+                VALUES
+                    ('MNT-T1-P1', ?, 'Tech1 Pending 1', 'high', 'Pending'),
+                    ('MNT-T1-P2', ?, 'Tech1 Pending 2', 'medium', 'Pending'),
+                    ('MNT-T1-A1', ?, 'Tech1 Assigned', 'low', 'Assigned'),
+                    ('MNT-T1-I1', ?, 'Tech1 In Progress', 'critical', 'In Progress'),
+                    ('MNT-T1-C1', ?, 'Tech1 Completed', 'medium', 'Completed'),
+                    ('MNT-T1-R1', ?, 'Tech1 Rejected', 'low', 'Rejected'),
+                    ('MNT-T2-P1', ?, 'Tech2 Pending', 'high', 'Pending'),
+                    ('MNT-T2-C1', ?, 'Tech2 Completed', 'low', 'Completed'),
+                    ('MNT-T2-R1', ?, 'Tech2 Rejected', 'critical', 'Rejected')
+                """,
+                (
+                    tech1["id"], tech1["id"], tech1["id"],
+                    tech1["id"], tech1["id"], tech1["id"],
+                    tech2["id"], tech2["id"], tech2["id"],
+                ),
+            )
+
+        # Verify tech1 sees only their own counts (6 total: 2 Pending, 1 Assigned, 1 In Progress, 1 Completed, 1 Rejected)
+        self.login("tech1", "Tech@123")
+        resp = self.client.get("/technician/dashboard")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        self.assertEqual(card_value(html, "taskCountTotal"), 6)
+        self.assertEqual(card_value(html, "taskCountPending"), 2)
+        self.assertEqual(card_value(html, "taskCountInProgress"), 1)
+        self.assertEqual(card_value(html, "taskCountCompleted"), 1)
+        self.assertEqual(card_value(html, "taskCountRejected"), 1)
+
+        # Follow each clickable card and confirm exact filtered rows
+        expected_links = [
+            ("taskCountTotal", "/technician/tasks", 6, {"MNT-T1-P1", "MNT-T1-P2", "MNT-T1-A1", "MNT-T1-I1", "MNT-T1-C1", "MNT-T1-R1"}),
+            ("taskCountPending", "/technician/tasks?status=Pending", 2, {"MNT-T1-P1", "MNT-T1-P2"}),
+            ("taskCountInProgress", "/technician/tasks?status=In+Progress", 1, {"MNT-T1-I1"}),
+            ("taskCountCompleted", "/technician/tasks?status=Completed", 1, {"MNT-T1-C1"}),
+            ("taskCountRejected", "/technician/tasks?status=Rejected", 1, {"MNT-T1-R1"}),
+        ]
+        for card_id, expected_url, expected_count, expected_codes in expected_links:
+            href = card_href(html, card_id)
+            self.assertEqual(href.replace("%20", "+"), expected_url)
+            list_resp = self.client.get(href)
+            self.assertEqual(list_resp.status_code, 200)
+            codes = set(code_re.findall(list_resp.get_data(as_text=True)))
+            self.assertEqual(len(codes), expected_count)
+            self.assertEqual(codes, expected_codes)
+            self.assertTrue(all(not c.startswith("MNT-T2-") for c in codes))
+
+        # Verify refresh reflects updated database counts
+        with self.app.app_context():
+            execute_db("UPDATE maintenance_records SET status = 'Completed' WHERE request_code = 'MNT-T1-P2'")
+        resp_refreshed = self.client.get("/technician/dashboard")
+        html_refreshed = resp_refreshed.get_data(as_text=True)
+        self.assertEqual(card_value(html_refreshed, "taskCountPending"), 1)
+        self.assertEqual(card_value(html_refreshed, "taskCountCompleted"), 2)
+        self.logout()
+
+        # Verify tech2 sees only their own counts (3 total: 1 Pending, 0 In Progress, 1 Completed, 1 Rejected)
+        self.login("tech2", "Tech@123")
+        resp_t2 = self.client.get("/technician/dashboard")
+        self.assertEqual(resp_t2.status_code, 200)
+        html_t2 = resp_t2.get_data(as_text=True)
+        self.assertEqual(card_value(html_t2, "taskCountTotal"), 3)
+        self.assertEqual(card_value(html_t2, "taskCountPending"), 1)
+        self.assertEqual(card_value(html_t2, "taskCountInProgress"), 0)
+        self.assertEqual(card_value(html_t2, "taskCountCompleted"), 1)
+        self.assertEqual(card_value(html_t2, "taskCountRejected"), 1)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")

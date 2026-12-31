@@ -19,6 +19,66 @@
   <div class="col-xl-3 col-md-6"><div class="pg-kpi-card"><div><div class="pg-kpi-label">Readings Logged</div><div class="pg-kpi-value">{{ readings_count }}</div><div class="pg-kpi-sub">Submitted for verification</div></div><div class="pg-kpi-icon pg-icon-blue"><i class="bi bi-speedometer2"></i></div></div></div>
 </div>
 
+<!-- Task Summary Counters -->
+<div class="mb-4" id="technicianTaskSummary">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+    <h6 class="pg-card-title mb-0"><i class="bi bi-clipboard2-data me-1 text-primary" aria-hidden="true"></i> Task Summary</h6>
+    <a href="{{ url_for('technician.tasks') }}" class="small text-decoration-none">View All Tasks <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>
+  </div>
+  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3">
+    <div class="col">
+      <a href="{{ url_for('technician.tasks') }}" class="pg-kpi-card text-decoration-none text-reset" id="taskCountTotal">
+        <div>
+          <div class="pg-kpi-label">Total Assigned</div>
+          <div class="pg-kpi-value">{{ counts.total or 0 }}</div>
+          <div class="pg-kpi-sub">View all tasks</div>
+        </div>
+        <div class="pg-kpi-icon pg-icon-navy"><i class="bi bi-list-task" aria-hidden="true"></i></div>
+      </a>
+    </div>
+    <div class="col">
+      <a href="{{ url_for('technician.tasks', status='Pending') }}" class="pg-kpi-card text-decoration-none text-reset" id="taskCountPending">
+        <div>
+          <div class="pg-kpi-label">Pending</div>
+          <div class="pg-kpi-value">{{ counts.pending_only_tasks or 0 }}</div>
+          <div class="pg-kpi-sub">Awaiting start</div>
+        </div>
+        <div class="pg-kpi-icon pg-icon-amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>
+      </a>
+    </div>
+    <div class="col">
+      <a href="{{ url_for('technician.tasks', status='In Progress') }}" class="pg-kpi-card text-decoration-none text-reset" id="taskCountInProgress">
+        <div>
+          <div class="pg-kpi-label">In Progress</div>
+          <div class="pg-kpi-value">{{ counts.in_progress_tasks or 0 }}</div>
+          <div class="pg-kpi-sub">Currently active</div>
+        </div>
+        <div class="pg-kpi-icon pg-icon-cyan"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
+      </a>
+    </div>
+    <div class="col">
+      <a href="{{ url_for('technician.tasks', status='Completed') }}" class="pg-kpi-card text-decoration-none text-reset" id="taskCountCompleted">
+        <div>
+          <div class="pg-kpi-label">Completed</div>
+          <div class="pg-kpi-value">{{ counts.completed_tasks or 0 }}</div>
+          <div class="pg-kpi-sub">Finished visits</div>
+        </div>
+        <div class="pg-kpi-icon pg-icon-green"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
+      </a>
+    </div>
+    <div class="col">
+      <a href="{{ url_for('technician.tasks', status='Rejected') }}" class="pg-kpi-card text-decoration-none text-reset" id="taskCountRejected">
+        <div>
+          <div class="pg-kpi-label">Rejected</div>
+          <div class="pg-kpi-value">{{ counts.rejected_tasks or 0 }}</div>
+          <div class="pg-kpi-sub">Declined tasks</div>
+        </div>
+        <div class="pg-kpi-icon pg-icon-red"><i class="bi bi-x-circle" aria-hidden="true"></i></div>
+      </a>
+    </div>
+  </div>
+</div>
+
 <div class="row g-3 mb-4">
   <div class="col-xl-8">
     <div class="pg-card h-100">
