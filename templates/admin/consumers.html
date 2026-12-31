@@ -107,7 +107,12 @@
           <td>{{ c.service_area }}</td>
           <td><span class="pg-badge badge-soft-primary">{{ c.connection_count }}</span></td>
           <td>{{ c.billing_officer_name or 'Unassigned' }}</td>
-          <td><span class="pg-badge badge-soft-{{ c.status|status_badge }}">{{ c.status|title }}</span></td>
+          {% set badge_variant, badge_icon, badge_label = consumer_status_badge(c.status) %}
+          <td>
+            <span class="pg-badge badge-soft-{{ badge_variant }} d-inline-flex align-items-center gap-1 text-nowrap">
+              <i class="bi {{ badge_icon }}" aria-hidden="true"></i>{{ badge_label }}
+            </span>
+          </td>
           <td class="text-end">
             <div class="btn-group btn-group-sm">
               <a href="{{ url_for('admin.consumer_detail', consumer_id=c.id) }}" class="btn btn-light border" title="View"><i class="bi bi-eye"></i></a>

@@ -279,6 +279,57 @@ class TestAdminCRUD(PowerGridTestCase):
         self.assertIn("Matching: 0", html_zero)
         self.assertIn("No matching consumers found", html_zero)
 
+    def test_consumer_status_badges_rendering_and_edge_cases(self):
+        from routes.admin import _consumer_status_badge
+
+        # Direct helper checks for supported and unknown/empty statuses
+        self.assertEqual(_consumer_status_badge("active"), ("success", "bi-check-circle-fill", "Active"))
+        self.assertEqual(_consumer_status_badge("ACTIVE"), ("success", "bi-check-circle-fill", "Active"))
+        self.assertEqual(_consumer_status_badge("inactive"), ("danger", "bi-x-circle-fill", "Inactive"))
+        self.assertEqual(_consumer_status_badge("suspended"), ("danger", "bi-slash-circle-fill", "Suspended"))
+        self.assertEqual(_consumer_status_badge("  archived "), ("secondary", "bi-question-circle", "Archived"))
+        self.assertEqual(_consumer_status_badge(""), ("secondary", "bi-question-circle", "Unknown"))
+        self.assertEqual(_consumer_status_badge(None), ("secondary", "bi-question-circle", "Unknown"))
+
+        # End-to-end rendered badges in /admin/consumers from real SQLite records
+        self.login("admin", "Admin@123")
+        with self.app.app_context():
+            from database import execute_db, query_all
+            rows = query_all("SELECT id, status FROM consumers ORDER BY id ASC LIMIT 3")
+            self.assertEqual(len(rows), 3)
+            active_id, inactive_id, suspended_id = rows[0]["id"], rows[1]["id"], rows[2]["id"]
+            execute_db("UPDATE consumers SET status = 'active' WHERE id = ?", (active_id,))
+            execute_db("UPDATE consumers SET status = 'inactive' WHERE id = ?", (inactive_id,))
+            execute_db("UPDATE consumers SET status = 'suspended' WHERE id = ?", (suspended_id,))
+
+        resp_active = self.client.get("/admin/consumers?status=active&sort=name_asc")
+        self.assertEqual(resp_active.status_code, 200)
+        html_active = resp_active.get_data(as_text=True)
+        self.assertIn("badge-soft-success", html_active)
+        self.assertIn("bi-check-circle-fill", html_active)
+        self.assertIn(">Active", html_active)
+        self.assertIn('aria-sort="ascending"', html_active)
+
+        resp_inactive = self.client.get("/admin/consumers?status=inactive&sort=name_desc")
+        self.assertEqual(resp_inactive.status_code, 200)
+        html_inactive = resp_inactive.get_data(as_text=True)
+        self.assertIn("badge-soft-danger", html_inactive)
+        self.assertIn("bi-x-circle-fill", html_inactive)
+        self.assertIn("Inactive", html_inactive)
+        self.assertIn("Matching: 1", html_inactive)
+        self.assertIn('aria-sort="descending"', html_inactive)
+
+        resp_suspended = self.client.get("/admin/consumers?status=suspended")
+        self.assertEqual(resp_suspended.status_code, 200)
+        html_suspended = resp_suspended.get_data(as_text=True)
+        self.assertIn("badge-soft-danger", html_suspended)
+        self.assertIn("bi-slash-circle-fill", html_suspended)
+        self.assertIn("Suspended", html_suspended)
+        self.assertIn("Matching: 1", html_suspended)
+
+        # Ensure global status_badge filter for other dashboards still maps inactive -> secondary
+        self.assertEqual(self.app.jinja_env.filters["status_badge"]("inactive"), "secondary")
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():
