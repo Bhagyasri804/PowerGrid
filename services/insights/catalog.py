@@ -54,7 +54,10 @@ from services.insights.field_completions import REPORT as FIELD_COMPLETIONS
 
 from services.insights.field_priority import REPORT as FIELD_PRIORITY
 
+from services.insights.field_faults import REPORT as FIELD_FAULTS
+
 REPORTS = {
+    FIELD_FAULTS.slug: FIELD_FAULTS,
     FIELD_PRIORITY.slug: FIELD_PRIORITY,
     FIELD_COMPLETIONS.slug: FIELD_COMPLETIONS,
     FIELD_SCHEDULE.slug: FIELD_SCHEDULE,
