@@ -39,3 +39,26 @@ class ReportQueryTests(unittest.TestCase):
             fetch_page(self.db, REPORT, "anonymous", 1)
         with self.assertRaises(PermissionError):
             export_csv(self.db, REPORT, "anonymous", 1)
+
+    def test_catalog_access_is_role_aware(self):
+        from services.insights.catalog import REPORTS, available_reports
+
+        self.assertIs(REPORTS[REPORT.slug], REPORT)
+        for allowed in REPORT.roles:
+            self.assertIn(REPORT, available_reports(allowed))
+        self.assertNotIn(REPORT, available_reports("anonymous"))
+
+    def test_literal_filter_cannot_expand_scope(self):
+        result = fetch_page(self.db, REPORT, 'consumer', 2, search="' OR 1=1 --")
+        self.assertEqual(result["total"], 0)
+        self.assertEqual(result["rows"], [])
+
+    def test_cross_account_scope_is_enforced(self):
+        first = fetch_page(self.db, REPORT, 'consumer', 2, search='CON-B')
+        self.assertEqual(first["total"], 0)
+        second = fetch_page(self.db, REPORT, 'consumer', 3, search='CON-B')
+        self.assertIn('CON-B', [row[0] for row in second["rows"]])
+        admin = fetch_page(self.db, REPORT, "admin", 1, search='CON-B')
+        self.assertIn('CON-B', [row[0] for row in admin["rows"]])
+        exported = export_csv(self.db, REPORT, 'consumer', 2, search='CON-B')
+        self.assertEqual(len(list(csv.reader(io.StringIO(exported)))), 1)
