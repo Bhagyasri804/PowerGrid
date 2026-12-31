@@ -4,7 +4,20 @@
 <div class="pg-page-header">
   <div>
     <h1 class="pg-page-title">Welcome, {{ current_user.full_name }}</h1>
-    <p class="pg-page-subtitle">Consumer Code: <strong>{{ consumer.consumer_code }}</strong> &bull; {{ consumer.service_area }} &bull; {{ consumer.connection_category|title }}</p>
+    <p class="pg-page-subtitle d-flex align-items-center flex-wrap gap-1">
+      <span>Consumer Code: <strong id="consumerCodeValue">{{ consumer.consumer_code }}</strong></span>
+      <button type="button"
+              id="copyConsumerIdBtn"
+              class="btn btn-light border btn-sm py-0 px-2 d-inline-flex align-items-center gap-1"
+              title="Copy Consumer ID"
+              aria-label="Copy Consumer ID"
+              data-consumer-id="{{ consumer.consumer_code }}">
+        <i class="bi bi-clipboard" aria-hidden="true"></i>
+        <span class="small">Copy</span>
+      </button>
+      <span id="copyConsumerIdFeedback" class="small fw-semibold ms-1 d-none" role="status" aria-live="polite"></span>
+      <span>&bull; {{ consumer.service_area }} &bull; {{ consumer.connection_category|title }}</span>
+    </p>
   </div>
   <div class="d-flex gap-2 flex-wrap">
     {% if current_bill and current_bill.status in ('pending','overdue','partial') %}
@@ -161,5 +174,42 @@
 <script>
   const ch = {{ consumption_chart|tojson }};
   PowerGridCharts.renderLine("consumerUsageChart", ch.labels, ch.values, "kWh", "#315FCA");
+
+  const copyIdBtn = document.getElementById("copyConsumerIdBtn");
+  const copyIdFeedback = document.getElementById("copyConsumerIdFeedback");
+  let copyIdTimer = null;
+
+  function showCopyIdFeedback(message, isError) {
+    if (!copyIdFeedback) return;
+    copyIdFeedback.textContent = message;
+    copyIdFeedback.classList.remove("d-none", "text-success", "text-danger");
+    copyIdFeedback.classList.add(isError ? "text-danger" : "text-success");
+    if (copyIdTimer) clearTimeout(copyIdTimer);
+    copyIdTimer = setTimeout(function () {
+      copyIdFeedback.classList.add("d-none");
+    }, 3000);
+  }
+
+  if (copyIdBtn) {
+    copyIdBtn.addEventListener("click", function () {
+      const consumerId = copyIdBtn.dataset.consumerId || "";
+      if (!consumerId || !navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+        showCopyIdFeedback("Unable to copy Consumer ID. Please copy it manually.", true);
+        return;
+      }
+      navigator.clipboard.writeText(consumerId).then(function () {
+        const icon = copyIdBtn.querySelector("i");
+        if (icon) {
+          icon.className = "bi bi-clipboard-check text-success";
+          setTimeout(function () {
+            icon.className = "bi bi-clipboard";
+          }, 2000);
+        }
+        showCopyIdFeedback("Consumer ID copied!", false);
+      }).catch(function () {
+        showCopyIdFeedback("Unable to copy Consumer ID. Please copy it manually.", true);
+      });
+    });
+  }
 </script>
 {% endblock %}
