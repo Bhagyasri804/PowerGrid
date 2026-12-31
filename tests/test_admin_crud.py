@@ -501,6 +501,36 @@ class TestAdminCRUD(PowerGridTestCase):
         self.assertIn("No recent activity", html_empty)
         self.assertEqual(html_empty.count("data-activity-item"), 0)
 
+    def test_admin_dashboard_refresh_button(self):
+        self.login("admin", "Admin@123")
+        resp = self.client.get("/admin/dashboard")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Refresh button points to existing dashboard route with icon and accessible metadata
+        self.assertIn('id="refreshDashboardBtn"', html)
+        self.assertIn('href="/admin/dashboard"', html)
+        self.assertIn('title="Refresh Dashboard"', html)
+        self.assertIn('aria-label="Refresh Dashboard"', html)
+        self.assertIn("bi-arrow-clockwise", html)
+        self.assertIn("Refresh", html)
+
+        # Existing dashboard sections remain intact
+        for section in ("Total Consumers", "Recent Bills", "Recent Complaints", "Recent Activity"):
+            self.assertIn(section, html)
+
+        # Reloading reflects updated SQLite database counts
+        with self.app.app_context():
+            from database import execute_db, query_one
+            before_count = query_one("SELECT COUNT(*) AS cnt FROM consumers")["cnt"]
+            first_consumer = query_one("SELECT id FROM consumers ORDER BY id ASC LIMIT 1")
+            execute_db("DELETE FROM consumers WHERE id = ?", (first_consumer["id"],))
+            after_count = before_count - 1
+
+        resp_refreshed = self.client.get("/admin/dashboard")
+        self.assertEqual(resp_refreshed.status_code, 200)
+        self.assertIn(f'<div class="pg-kpi-value">{after_count}</div>', resp_refreshed.get_data(as_text=True))
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():
