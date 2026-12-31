@@ -8,7 +8,10 @@ from services.insights.meter_inventory import REPORT as METER_INVENTORY
 
 from services.insights.calibration_register import REPORT as CALIBRATION_REGISTER
 
+from services.insights.load_by_category import REPORT as LOAD_BY_CATEGORY
+
 REPORTS = {
+    LOAD_BY_CATEGORY.slug: LOAD_BY_CATEGORY,
     CALIBRATION_REGISTER.slug: CALIBRATION_REGISTER,
     METER_INVENTORY.slug: METER_INVENTORY,
     CONNECTION_LOAD.slug: CONNECTION_LOAD,
