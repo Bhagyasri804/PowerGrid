@@ -431,6 +431,76 @@ class TestAdminCRUD(PowerGridTestCase):
         self.assertIn("copy-consumer-btn", html_cleared)
         self.assertIn("badge-soft-success", html_cleared)
 
+    def test_admin_dashboard_recent_activity(self):
+        self.login("admin", "Admin@123")
+
+        with self.app.app_context():
+            from database import query_all
+            expected_activity = query_all(
+                """
+                SELECT 'consumer' AS activity_type,
+                       con.id AS ref_id,
+                       'New consumer registered: ' || u.full_name || ' (' || con.consumer_code || ')' AS description,
+                       con.created_at AS activity_time
+                FROM consumers con
+                JOIN users u ON u.id = con.user_id
+                UNION ALL
+                SELECT 'payment' AS activity_type,
+                       p.id AS ref_id,
+                       'Payment ' || p.receipt_number || ' (' || p.status || ') from ' || u.full_name AS description,
+                       p.created_at AS activity_time
+                FROM payments p
+                JOIN consumers con ON con.id = p.consumer_id
+                JOIN users u ON u.id = con.user_id
+                UNION ALL
+                SELECT 'complaint' AS activity_type,
+                       cmp.id AS ref_id,
+                       'Complaint ' || cmp.complaint_code || ' (' || cmp.status || '): ' || cmp.subject AS description,
+                       cmp.created_at AS activity_time
+                FROM complaints cmp
+                UNION ALL
+                SELECT 'bill' AS activity_type,
+                       b.id AS ref_id,
+                       'Bill ' || b.bill_number || ' (' || b.status || ') for ' || u.full_name AS description,
+                       b.created_at AS activity_time
+                FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                ORDER BY activity_time DESC, ref_id DESC
+                LIMIT 5
+                """
+            )
+
+        self.assertEqual(len(expected_activity), 5)
+
+        resp = self.client.get("/admin/dashboard")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Existing dashboard sections remain present alongside Recent Activity
+        self.assertIn("Recent Bills", html)
+        self.assertIn("Recent Complaints", html)
+        self.assertIn("Recent Activity", html)
+        self.assertEqual(html.count("data-activity-item"), 5)
+        for row in expected_activity:
+            self.assertIn(row["description"], html)
+            self.assertIn(row["activity_time"][:16], html)
+
+        # Empty-state check when no operational records exist
+        with self.app.app_context():
+            from database import execute_db
+            execute_db("DELETE FROM payments")
+            execute_db("DELETE FROM complaints")
+            execute_db("DELETE FROM bills")
+            execute_db("DELETE FROM consumers")
+
+        resp_empty = self.client.get("/admin/dashboard")
+        self.assertEqual(resp_empty.status_code, 200)
+        html_empty = resp_empty.get_data(as_text=True)
+        self.assertIn("Recent Activity", html_empty)
+        self.assertIn("No recent activity", html_empty)
+        self.assertEqual(html_empty.count("data-activity-item"), 0)
+
     def test_technician_area_assignment_and_toggle(self):
         self.login("admin", "Admin@123")
         with self.app.app_context():
