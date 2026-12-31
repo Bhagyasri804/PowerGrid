@@ -387,6 +387,111 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertEqual(card_value(html_t2, "taskCountCompleted"), 1)
         self.assertEqual(card_value(html_t2, "taskCountRejected"), 1)
 
+    def test_technician_maintenance_status_filter(self):
+        code_re = re.compile(r'<td class="fw-semibold">([^<]+)</td>')
+
+        with self.app.app_context():
+            tech1 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech1'"
+            )
+            tech2 = query_one(
+                "SELECT t.id FROM technicians t JOIN users u ON u.id = t.user_id WHERE u.username = 'tech2'"
+            )
+            execute_db("DELETE FROM maintenance_records")
+            execute_db(
+                """
+                INSERT INTO maintenance_records (request_code, technician_id, title, priority, status, created_at)
+                VALUES
+                    ('FLT-P-1', ?, 'Pending Low', 'low', 'Pending', '2026-01-01 09:00:00'),
+                    ('FLT-P-2', ?, 'Pending Critical', 'critical', 'Pending', '2026-02-01 09:00:00'),
+                    ('FLT-A-1', ?, 'Assigned Task', 'medium', 'Assigned', '2026-03-01 09:00:00'),
+                    ('FLT-I-1', ?, 'In Progress Task', 'high', 'In Progress', '2026-04-01 09:00:00'),
+                    ('FLT-C-1', ?, 'Completed Task', 'low', 'Completed', '2026-05-01 09:00:00'),
+                    ('FLT-R-1', ?, 'Rejected Task', 'medium', 'Rejected', '2026-06-01 09:00:00'),
+                    ('FLT-OTHER-P', ?, 'Other Tech Pending', 'critical', 'Pending', '2026-07-01 09:00:00'),
+                    ('FLT-OTHER-R', ?, 'Other Tech Rejected', 'high', 'Rejected', '2026-08-01 09:00:00')
+                """,
+                (
+                    tech1["id"], tech1["id"], tech1["id"],
+                    tech1["id"], tech1["id"], tech1["id"],
+                    tech2["id"], tech2["id"],
+                ),
+            )
+
+        self.login("tech1", "Tech@123")
+
+        # Dropdown renders all required options
+        resp_all = self.client.get("/technician/tasks")
+        self.assertEqual(resp_all.status_code, 200)
+        html_all = resp_all.get_data(as_text=True)
+        for option_label in ("All Statuses", "Pending", "Assigned", "In Progress", "Completed", "Rejected"):
+            self.assertIn(option_label, html_all)
+        self.assertIn("Filter by Status", html_all)
+        self.assertIn('<option value="" selected>All Statuses</option>', html_all)
+        self.assertEqual(
+            set(code_re.findall(html_all)),
+            {"FLT-P-1", "FLT-P-2", "FLT-A-1", "FLT-I-1", "FLT-C-1", "FLT-R-1"},
+        )
+        self.assertNotIn("FLT-OTHER-P", html_all)
+        self.assertNotIn("FLT-OTHER-R", html_all)
+
+        # Each individual status filters strictly to tech1's matching records and stays selected
+        status_expectations = [
+            ("Pending", {"FLT-P-1", "FLT-P-2"}),
+            ("Assigned", {"FLT-A-1"}),
+            ("In Progress", {"FLT-I-1"}),
+            ("Completed", {"FLT-C-1"}),
+            ("Rejected", {"FLT-R-1"}),
+        ]
+        for status_value, expected_codes in status_expectations:
+            resp = self.client.get(f"/technician/tasks?status={status_value.replace(' ', '+')}")
+            self.assertEqual(resp.status_code, 200)
+            html = resp.get_data(as_text=True)
+            self.assertEqual(set(code_re.findall(html)), expected_codes)
+            self.assertIn(f'<option value="{status_value}" selected>{status_value}</option>', html)
+            self.assertNotIn("FLT-OTHER-", html)
+
+        # Explicit status overrides view_mode so choosing Rejected from Pending tab works
+        resp_override = self.client.get("/technician/tasks?view=pending&status=Rejected")
+        self.assertEqual(resp_override.status_code, 200)
+        self.assertEqual(code_re.findall(resp_override.get_data(as_text=True)), ["FLT-R-1"])
+
+        # Combined status filter + sorting (newest / oldest / priority)
+        resp_prio = self.client.get("/technician/tasks?status=Pending&sort=priority")
+        self.assertEqual(resp_prio.status_code, 200)
+        html_prio = resp_prio.get_data(as_text=True)
+        self.assertEqual(code_re.findall(html_prio), ["FLT-P-2", "FLT-P-1"])
+        self.assertIn('<option value="Pending" selected>Pending</option>', html_prio)
+        self.assertIn('<option value="priority" selected>', html_prio)
+
+        resp_oldest = self.client.get("/technician/tasks?status=Pending&sort=oldest")
+        self.assertEqual(resp_oldest.status_code, 200)
+        self.assertEqual(code_re.findall(resp_oldest.get_data(as_text=True)), ["FLT-P-1", "FLT-P-2"])
+
+        # Invalid status falls back safely to All Statuses
+        resp_invalid = self.client.get("/technician/tasks?status=InvalidStatus")
+        self.assertEqual(resp_invalid.status_code, 200)
+        html_invalid = resp_invalid.get_data(as_text=True)
+        self.assertIn('<option value="" selected>All Statuses</option>', html_invalid)
+        self.assertEqual(len(code_re.findall(html_invalid)), 6)
+        self.assertNotIn("FLT-OTHER-", html_invalid)
+
+        # Empty-state message when no work orders match the selected status
+        with self.app.app_context():
+            execute_db("DELETE FROM maintenance_records WHERE status = 'Rejected'")
+        resp_empty = self.client.get("/technician/tasks?status=Rejected")
+        self.assertEqual(resp_empty.status_code, 200)
+        html_empty = resp_empty.get_data(as_text=True)
+        self.assertIn("No Rejected work orders found", html_empty)
+        self.assertIn("Show All Statuses", html_empty)
+
+        # Tech2 isolation
+        self.logout()
+        self.login("tech2", "Tech@123")
+        resp_t2 = self.client.get("/technician/tasks?status=Pending")
+        self.assertEqual(resp_t2.status_code, 200)
+        self.assertEqual(code_re.findall(resp_t2.get_data(as_text=True)), ["FLT-OTHER-P"])
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")

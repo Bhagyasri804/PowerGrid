@@ -21,9 +21,9 @@
       {% if view_mode in ('pending', 'completed') %}
         <input type="hidden" name="view" value="{{ view_mode }}">
       {% endif %}
-      <label for="taskStatusFilter" class="small fw-semibold">Filter by status:</label>
-      <select id="taskStatusFilter" class="form-select form-select-sm" name="status" style="max-width: 190px;">
-        <option value="">All Statuses</option>
+      <label for="taskStatusFilter" class="small fw-semibold">Filter by Status:</label>
+      <select id="taskStatusFilter" class="form-select form-select-sm" name="status" aria-label="Filter by Status" style="max-width: 190px;">
+        <option value="" {% if not status_filter %}selected{% endif %}>All Statuses</option>
         {% for st in statuses %}<option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
       </select>
       <label for="taskSortSelect" class="small fw-semibold ms-sm-2">Sort by:</label>
@@ -61,7 +61,20 @@
           <td class="text-end"><a href="{{ url_for('technician.task_detail', task_id=t.id) }}" class="btn btn-primary btn-sm">Update</a></td>
         </tr>
         {% else %}
-        <tr><td colspan="8"><div class="pg-empty-state"><i class="bi bi-list-check"></i>No matching maintenance tasks.</div></td></tr>
+        <tr>
+          <td colspan="8">
+            <div class="pg-empty-state">
+              <i class="bi bi-list-check"></i>
+              {% if status_filter %}
+                <div class="fw-semibold text-dark mb-1">No {{ status_filter }} work orders found</div>
+                <div class="small mb-2">There are currently no maintenance tasks with status <strong>{{ status_filter }}</strong> assigned to you.</div>
+                <a href="{{ url_for('technician.tasks', sort=sort if sort != 'newest' else None) }}" class="btn btn-light border btn-sm">Show All Statuses</a>
+              {% else %}
+                No matching maintenance tasks.
+              {% endif %}
+            </div>
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
