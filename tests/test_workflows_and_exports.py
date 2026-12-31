@@ -1327,6 +1327,87 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertNotIn("9999", html)
         self.assertIn('<option value="units_desc" selected>', html)
 
+    def test_consumer_bills_csv_export_filters_and_isolation(self):
+        import csv
+        import io
+
+        with self.app.app_context():
+            con1 = query_one(
+                "SELECT con.id, con.consumer_code FROM consumers con JOIN users u ON u.id = con.user_id WHERE u.username = 'consumer1'"
+            )
+            con1_paid = query_one(
+                """
+                SELECT b.id, b.bill_number, b.billing_period, b.units_consumed, b.total_amount, b.due_date,
+                       (SELECT MAX(p.payment_date) FROM payments p WHERE p.bill_id = b.id AND p.consumer_id = b.consumer_id AND p.status = 'Paid') AS payment_date
+                FROM bills b
+                WHERE b.consumer_id = ? AND b.status = 'paid'
+                ORDER BY b.billing_period DESC
+                LIMIT 1
+                """,
+                (con1["id"],),
+            )
+            con1_all = query_all("SELECT bill_number FROM bills WHERE consumer_id = ?", (con1["id"],))
+            con2_bill = query_one(
+                """
+                SELECT b.bill_number FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer2'
+                LIMIT 1
+                """
+            )
+
+        self.assertIsNotNone(con1_paid)
+        self.login("consumer1", "Consumer@123")
+
+        # Button link on /consumer/bills carries active search and status filters
+        page_resp = self.client.get(f"/consumer/bills?q={con1_paid['billing_period']}&status=paid")
+        self.assertEqual(page_resp.status_code, 200)
+        page_html = page_resp.get_data(as_text=True)
+        self.assertIn('id="downloadBillsCsvBtn"', page_html)
+        self.assertIn(f"/consumer/bills/export-csv?q={con1_paid['billing_period']}&amp;status=paid", page_html)
+
+        # Unfiltered CSV export returns only consumer1 bills with expected headers
+        csv_all_resp = self.client.get("/consumer/bills/export-csv")
+        self.assertEqual(csv_all_resp.status_code, 200)
+        self.assertIn("text/csv", csv_all_resp.content_type)
+        self.assertIn("attachment; filename=", csv_all_resp.headers.get("Content-Disposition", ""))
+        self.assertIn(".csv", csv_all_resp.headers.get("Content-Disposition", ""))
+
+        parsed_all = list(csv.reader(io.StringIO(csv_all_resp.get_data(as_text=True))))
+        self.assertEqual(
+            parsed_all[0],
+            [
+                "Bill ID", "Bill Number", "Billing Period", "Units Consumed",
+                "Total Amount", "Payment Status", "Due Date", "Payment Date",
+            ],
+        )
+        exported_numbers = {row[1] for row in parsed_all[1:]}
+        self.assertEqual(exported_numbers, {b["bill_number"] for b in con1_all})
+        self.assertNotIn(con2_bill["bill_number"], exported_numbers)
+
+        # Filtered CSV export respects search + status filter and includes payment date when paid
+        csv_filtered_resp = self.client.get(
+            f"/consumer/bills/export-csv?q={con1_paid['billing_period']}&status=paid"
+        )
+        self.assertEqual(csv_filtered_resp.status_code, 200)
+        parsed_filtered = list(csv.reader(io.StringIO(csv_filtered_resp.get_data(as_text=True))))
+        self.assertEqual(len(parsed_filtered), 2)
+        data_row = parsed_filtered[1]
+        self.assertEqual(data_row[0], str(con1_paid["id"]))
+        self.assertEqual(data_row[1], con1_paid["bill_number"])
+        self.assertEqual(data_row[2], con1_paid["billing_period"])
+        self.assertEqual(data_row[3], f"{float(con1_paid['units_consumed']):.2f}")
+        self.assertEqual(data_row[4], f"{float(con1_paid['total_amount']):.2f}")
+        self.assertEqual(data_row[5], "Paid")
+        self.assertEqual(data_row[6], con1_paid["due_date"])
+        self.assertEqual(data_row[7], con1_paid["payment_date"][:16] if con1_paid["payment_date"] else "")
+
+        # Searching consumer2's bill number yields only the header row
+        csv_empty = self.client.get(f"/consumer/bills/export-csv?q={con2_bill['bill_number']}")
+        self.assertEqual(csv_empty.status_code, 200)
+        self.assertEqual(len(list(csv.reader(io.StringIO(csv_empty.get_data(as_text=True))))), 1)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
