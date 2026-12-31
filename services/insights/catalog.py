@@ -22,7 +22,10 @@ from services.insights.bill_charge_components import REPORT as BILL_CHARGE_COMPO
 
 from services.insights.monthly_costs import REPORT as MONTHLY_COSTS
 
+from services.insights.due_calendar import REPORT as DUE_CALENDAR
+
 REPORTS = {
+    DUE_CALENDAR.slug: DUE_CALENDAR,
     MONTHLY_COSTS.slug: MONTHLY_COSTS,
     BILL_CHARGE_COMPONENTS.slug: BILL_CHARGE_COMPONENTS,
     BILL_BALANCES.slug: BILL_BALANCES,
