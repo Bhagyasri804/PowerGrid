@@ -14,7 +14,10 @@ from services.insights.tariff_registry import REPORT as TARIFF_REGISTRY
 
 from services.insights.unmetered_connections import REPORT as UNMETERED_CONNECTIONS
 
+from services.insights.consumer_directory_health import REPORT as CONSUMER_DIRECTORY_HEALTH
+
 REPORTS = {
+    CONSUMER_DIRECTORY_HEALTH.slug: CONSUMER_DIRECTORY_HEALTH,
     UNMETERED_CONNECTIONS.slug: UNMETERED_CONNECTIONS,
     TARIFF_REGISTRY.slug: TARIFF_REGISTRY,
     LOAD_BY_CATEGORY.slug: LOAD_BY_CATEGORY,
