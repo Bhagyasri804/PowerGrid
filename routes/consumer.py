@@ -248,10 +248,25 @@ def connection():
 def bills():
     refresh_overdue_bills()
     consumer = _require_consumer()
-    status = request.args.get("status", "").strip()
+    search = request.args.get("q", "").strip()
+    status = request.args.get("status", "").strip().lower()
+    if status not in ("pending", "paid", "overdue", "partial"):
+        status = ""
+
     clauses = ["b.consumer_id = ?"]
     params = [consumer["id"]]
-    if status in ("pending", "paid", "overdue", "partial"):
+    if search:
+        like = f"%{search.lower()}%"
+        clauses.append(
+            "("
+            "CAST(b.id AS TEXT) = ? "
+            "OR LOWER(b.bill_number) LIKE ? "
+            "OR LOWER(b.billing_period) LIKE ? "
+            "OR LOWER(b.status) LIKE ?"
+            ")"
+        )
+        params.extend([search, like, like, like])
+    if status:
         clauses.append("b.status = ?")
         params.append(status)
 
@@ -270,6 +285,7 @@ def bills():
     return render_template(
         "consumer/bills.html",
         bills=rows,
+        search=search,
         status=status,
         bill_status_badge=_consumer_bill_status_badge,
     )

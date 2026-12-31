@@ -1125,6 +1125,102 @@ class TestWorkflowsAndExports(PowerGridTestCase):
         self.assertIn("210.00 kWh", html_default)
         self.assertIn('id="consChart"', html_default)
 
+    def test_consumer_bill_search_and_invalid_inputs(self):
+        with self.app.app_context():
+            con1_bill = query_one(
+                """
+                SELECT b.id, b.bill_number, b.billing_period, b.status
+                FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer1' AND b.status = 'paid'
+                ORDER BY b.billing_period DESC
+                LIMIT 1
+                """
+            )
+            con1_all = query_all(
+                """
+                SELECT b.bill_number FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer1'
+                """
+            )
+            con2_bill = query_one(
+                """
+                SELECT b.id, b.bill_number
+                FROM bills b
+                JOIN consumers con ON con.id = b.consumer_id
+                JOIN users u ON u.id = con.user_id
+                WHERE u.username = 'consumer2'
+                LIMIT 1
+                """
+            )
+
+        self.assertIsNotNone(con1_bill)
+        self.login("consumer1", "Consumer@123")
+
+        # 1. Search by billing period (partial)
+        resp_period = self.client.get(f"/consumer/bills?q={con1_bill['billing_period']}")
+        self.assertEqual(resp_period.status_code, 200)
+        html_period = resp_period.get_data(as_text=True)
+        self.assertIn(con1_bill["bill_number"], html_period)
+        self.assertIn(f'value="{con1_bill["billing_period"]}"', html_period)
+        self.assertIn('id="clearBillSearch"', html_period)
+        self.assertNotIn(con2_bill["bill_number"], html_period)
+
+        # 2. Search by numeric bill ID (must isolate consumer2)
+        resp_id = self.client.get(f"/consumer/bills?q={con1_bill['id']}")
+        self.assertEqual(resp_id.status_code, 200)
+        self.assertIn(con1_bill["bill_number"], resp_id.get_data(as_text=True))
+
+        resp_other_id = self.client.get(f"/consumer/bills?q={con2_bill['id']}")
+        self.assertEqual(resp_other_id.status_code, 200)
+        self.assertNotIn(con2_bill["bill_number"], resp_other_id.get_data(as_text=True))
+
+        # 3. Case-insensitive partial search by bill number
+        partial_num = con1_bill["bill_number"].lower()[-6:]
+        resp_num = self.client.get(f"/consumer/bills?q={partial_num}")
+        self.assertEqual(resp_num.status_code, 200)
+        self.assertIn(con1_bill["bill_number"], resp_num.get_data(as_text=True))
+        self.assertIn(f"/consumer/bills/{con1_bill['id']}", resp_num.get_data(as_text=True))
+
+        # 4. Case-insensitive search by payment status
+        resp_status_q = self.client.get("/consumer/bills?q=PAID")
+        self.assertEqual(resp_status_q.status_code, 200)
+        html_status_q = resp_status_q.get_data(as_text=True)
+        self.assertIn(con1_bill["bill_number"], html_status_q)
+        self.assertNotIn(con2_bill["bill_number"], html_status_q)
+
+        # 5. Combined search + status filter; clear-search preserves status filter
+        resp_combo = self.client.get(f"/consumer/bills?q={con1_bill['billing_period']}&status=paid")
+        self.assertEqual(resp_combo.status_code, 200)
+        html_combo = resp_combo.get_data(as_text=True)
+        self.assertIn(con1_bill["bill_number"], html_combo)
+        self.assertIn('href="/consumer/bills?status=paid" id="clearBillSearch"', html_combo)
+
+        # 6. Clear-search button hidden when no search query is active
+        resp_plain = self.client.get("/consumer/bills?status=paid")
+        self.assertEqual(resp_plain.status_code, 200)
+        self.assertNotIn('id="clearBillSearch"', resp_plain.get_data(as_text=True))
+
+        # 7. Invalid / SQL-injection-like search shows empty state safely
+        bad_query = "' OR 1=1 --"
+        resp_bad = self.client.get(f"/consumer/bills?q={bad_query}")
+        self.assertEqual(resp_bad.status_code, 200)
+        html_bad = resp_bad.get_data(as_text=True)
+        self.assertIn("No matching bills found", html_bad)
+        self.assertIn("Clear Search", html_bad)
+        self.assertNotIn(con2_bill["bill_number"], html_bad)
+
+        # 8. Invalid status filter falls back safely to All Status
+        resp_invalid_status = self.client.get("/consumer/bills?status=invalidstatus")
+        self.assertEqual(resp_invalid_status.status_code, 200)
+        html_invalid_status = resp_invalid_status.get_data(as_text=True)
+        self.assertIn('<option value="" selected>All Status</option>', html_invalid_status)
+        for b in con1_all:
+            self.assertIn(b["bill_number"], html_invalid_status)
+
     def test_all_four_dashboards_pages_render_ok(self):
         # Admin pages
         self.login("admin", "Admin@123")
