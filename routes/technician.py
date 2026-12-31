@@ -156,7 +156,11 @@ def profile():
 def tasks():
     tech = _require_tech()
     status_filter = request.args.get("status", "").strip()
+    if status_filter not in MAINT_STATUSES:
+        status_filter = ""
     view_mode = request.args.get("view", "all").strip()
+    if view_mode not in ("all", "pending", "completed"):
+        view_mode = "all"
     sort = request.args.get("sort", "newest").strip().lower()
     if sort not in TASK_SORT_OPTIONS:
         sort = "newest"
@@ -164,13 +168,14 @@ def tasks():
 
     clauses = ["m.technician_id = ?"]
     params = [tech["id"]]
-    if view_mode == "pending":
+    if status_filter:
+        clauses.append("m.status = ?")
+        params.append(status_filter)
+        view_mode = "all"
+    elif view_mode == "pending":
         clauses.append("m.status IN ('Pending', 'Assigned', 'In Progress')")
     elif view_mode == "completed":
         clauses.append("m.status = 'Completed'")
-    elif status_filter in MAINT_STATUSES:
-        clauses.append("m.status = ?")
-        params.append(status_filter)
 
     where_sql = " AND ".join(clauses)
     rows = query_all(
