@@ -44,7 +44,10 @@ from services.insights.reading_sources import REPORT as READING_SOURCES
 
 from services.insights.complaint_backlog import REPORT as COMPLAINT_BACKLOG
 
+from services.insights.complaint_resolution import REPORT as COMPLAINT_RESOLUTION
+
 REPORTS = {
+    COMPLAINT_RESOLUTION.slug: COMPLAINT_RESOLUTION,
     COMPLAINT_BACKLOG.slug: COMPLAINT_BACKLOG,
     READING_SOURCES.slug: READING_SOURCES,
     FAULTY_READINGS.slug: FAULTY_READINGS,
